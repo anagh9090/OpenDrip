@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpenDrip — Free &amp; open-source paced writing for Google Docs</title>
+  <meta name="description" content="Paste your draft, pick a duration, and watch it drip into Google Docs or a local document — with natural pauses, typo fixes and a living version history. Free, self-hosted, MIT licensed.">
+  <meta name="theme-color" content="#f6f3ec">
+  <meta property="og:title" content="OpenDrip — Paste it once. Let it drip in.">
+  <meta property="og:description" content="Free & open-source paced writing for Google Docs and local documents. Self-hosted, zero dependencies, MIT licensed.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/landing.css">
+</head>
+<body class="landing">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="nav" id="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="/" aria-label="OpenDrip home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#14171C"/><path d="M16 5.6c3.7 4.6 7.2 8.4 7.2 12.7A7.2 7.2 0 0 1 8.8 18.3c0-4.3 3.5-8.1 7.2-12.7Z" fill="#4F7BFF"/><rect x="14.1" y="14.4" width="2.6" height="6.6" rx="1.3" fill="#fff"/></svg>
+        </span>
+        <span class="brand-name">OpenDrip</span>
+      </a>
+      <nav class="nav-links" id="nav-links" aria-label="Main navigation">
+        <a href="#features">Features</a>
+        <a href="#how">How it works</a>
+        <a href="#selfhost">Self-host</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <div class="nav-actions">
+        <span class="nav-badge">MIT · Free forever</span>
+        <a class="btn btn-dark btn-sm" href="/app">Open the app
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </a>
+        <button class="nav-toggle" id="nav-toggle" aria-label="Toggle menu" aria-expanded="false" aria-controls="nav-links">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ============================== HERO ============================== -->
+    <section class="hero">
+      <div class="hero-glow" aria-hidden="true"></div>
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-dot"></span>Free &amp; open source · Self-hosted · MIT</p>
+          <h1>Paste it once.<br>Let it <em>drip</em> in.</h1>
+          <p class="lead">OpenDrip gradually types your draft into Google Docs or a local document over any duration you choose — with natural pauses, typo fixes and a living version history.</p>
+          <div class="hero-ctas">
+            <a class="btn btn-primary btn-lg" href="/app">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5l12 7-12 7V5z"/></svg>
+              Start dripping — it's free
+            </a>
+            <a class="btn btn-ghost btn-lg" href="#selfhost">Self-host in 30 seconds</a>
+          </div>
+          <ul class="hero-checks">
+            <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>No sign-up, no word caps</li>
+            <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Google Docs or local docs</li>
+            <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Your drafts stay on your machine</li>
+          </ul>
+        </div>
+
+        <div class="hero-demo" aria-label="Live demo of OpenDrip dripping text into a document">
+          <div class="demo-card">
+            <div class="demo-head">
+              <div class="demo-doc-id">
+                <span class="gdoc-badge" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><rect x="4" y="2.5" width="16" height="19" rx="2.5" fill="#1a73e8"/><path d="M8 8h8M8 11.5h8M8 15h5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>
+                </span>
+                <div class="demo-doc-meta">
+                  <strong>My Essay Draft</strong>
+                  <span>Google Docs · Live preview</span>
+                </div>
+              </div>
+              <div class="demo-head-right">
+                <span class="demo-live" id="demo-live"><i></i><span id="demo-live-text">Live</span></span>
+                <button class="icon-btn" id="demo-replay" type="button" title="Replay demo" aria-label="Replay demo">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="demo-paper">
+              <p class="demo-doc-title">The Internet's Origins</p>
+              <p class="demo-text"><span id="demo-text"></span><span class="caret" id="demo-caret" aria-hidden="true"></span></p>
+            </div>
+            <div class="demo-meta">
+              <div class="demo-bar"><span id="demo-bar-fill"></span></div>
+              <span class="demo-meta-item" id="demo-words">0 words</span>
+              <span class="demo-meta-item demo-clock" id="demo-clock">9:00 AM</span>
+            </div>
+            <div class="demo-timeline">
+              <div class="demo-timeline-title">Version history</div>
+              <ol id="demo-timeline" class="demo-timeline-list"></ol>
+            </div>
+          </div>
+          <div class="demo-float demo-float-a" aria-hidden="true">
+            <span class="demo-float-icon">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
+            </span>
+            <div><strong>While you sleep</strong><span>Still dripping, server-side</span></div>
+          </div>
+          <div class="demo-float demo-float-b" aria-hidden="true">
+            <span class="demo-float-icon amber">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5h16v2M12 5v14M9 19h6"/></svg>
+            </span>
+            <div><strong>“teh” → “the”</strong><span>Fixed in 0.8s</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================== TRUST STRIP ============================== -->
+    <section class="trust-strip">
+      <div class="container trust-grid">
+        <div class="trust-item">
+          <strong>0</strong><span>npm dependencies</span>
+        </div>
+        <div class="trust-item">
+          <strong>1</strong><span>Node process to run</span>
+        </div>
+        <div class="trust-item">
+          <strong>MIT</strong><span>license, fork it freely</span>
+        </div>
+        <div class="trust-item">
+          <strong>∞</strong><span>drips and words</span>
+        </div>
+        <div class="trust-item trust-note">
+          <span class="trust-note-icon" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg>
+          </span>
+          No accounts. No tracking. No paywall.
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================== COMPARE ============================== -->
+    <section class="section compare" id="compare">
+      <div class="container">
+        <div class="section-head center">
+          <p class="eyebrow">The difference</p>
+          <h2>The version history tells the story.</h2>
+          <p class="section-lead">Same draft — two very different edit histories.</p>
+        </div>
+        <div class="compare-grid">
+          <article class="compare-card compare-bad">
+            <header class="compare-head">
+              <span class="compare-tag compare-tag-bad">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                Copy-paste
+              </span>
+              <span class="compare-verdict-pill">Suspicious</span>
+            </header>
+            <div class="mini-doc" aria-hidden="true">
+              <p>The development of the internet began in the late 1960s as a U.S. Department of Defense project called ARPANET. Initially designed to connect a handful of research universities, the network relied on packet-switching technology. By the 1980s, the introduction of TCP/IP protocols standardized communication between diverse networks…</p>
+            </div>
+            <div class="mini-history">
+              <div class="mini-history-title">Version history</div>
+              <div class="mini-event mini-event-bad">
+                <span class="mini-time">3:42 AM</span>
+                <span class="mini-dot"></span>
+                <div class="mini-event-text"><strong>Pasted 2,847 words</strong><span>All at once</span></div>
+              </div>
+              <div class="mini-event mini-event-ghost">
+                <span class="mini-time">—</span>
+                <span class="mini-dot"></span>
+                <div class="mini-event-text"><em>Nothing else.</em></div>
+              </div>
+            </div>
+            <footer class="compare-foot">
+              <strong>One paste. One timestamp.</strong> Zero credibility.
+            </footer>
+          </article>
+
+          <article class="compare-card compare-good" id="compare-good">
+            <header class="compare-head">
+              <span class="compare-tag compare-tag-good">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+                OpenDrip
+              </span>
+              <span class="compare-verdict-pill compare-verdict-good"><i class="live-dot is-running"></i>Natural</span>
+            </header>
+            <div class="mini-doc" aria-hidden="true">
+              <p>The development of the internet began in the late 1960s as a U.S. Department of Defense project called ARPANET. Initially designed to connect a handful of research universities, the network relied on packet-switching technology. By the 1980s, the introduction of TCP/IP protocols standardized communication between diverse networks…</p>
+            </div>
+            <div class="mini-history">
+              <div class="mini-history-title">Version history</div>
+              <div class="mini-event reveal-item"><span class="mini-time">9:00 AM</span><span class="mini-dot dot-accent"></span><div class="mini-event-text"><strong>Started writing</strong></div></div>
+              <div class="mini-event reveal-item"><span class="mini-time">9:15 AM</span><span class="mini-dot dot-accent"></span><div class="mini-event-text"><strong>Continued intro</strong><span>+284 words</span></div></div>
+              <div class="mini-event reveal-item"><span class="mini-time">11:30 AM</span><span class="mini-dot dot-amber"></span><div class="mini-event-text"><strong>Re-read &amp; corrected</strong><span>Fixed a typo</span></div></div>
+              <div class="mini-event reveal-item"><span class="mini-time">2:15 PM</span><span class="mini-dot dot-accent"></span><div class="mini-event-text"><strong>Continued body</strong><span>+512 words</span></div></div>
+              <div class="mini-event reveal-item"><span class="mini-time">5:30 PM</span><span class="mini-dot dot-violet"></span><div class="mini-event-text"><strong>Re-read &amp; corrected</strong><span>“protocols”</span></div></div>
+              <div class="mini-event reveal-item"><span class="mini-time">8:45 PM</span><span class="mini-dot dot-ok"></span><div class="mini-event-text"><strong>Finished writing</strong><span>2,847 words</span></div></div>
+            </div>
+            <footer class="compare-foot">
+              <strong>Edits spread across the day.</strong> Totally natural.
+            </footer>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================== FEATURES ============================== -->
+    <section class="section features" id="features">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Everything included</p>
+          <h2>Built to drip, not dump.</h2>
+          <p class="section-lead">Every feature Dripwriter charges for — free, open source, and running on your own machine.</p>
+        </div>
+        <div class="feature-grid">
+          <article class="feature-card">
+            <span class="feature-icon">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h5M11 16.5h5"/></svg>
+            </span>
+            <h3>Runs while you're away</h3>
+            <p>The drip engine lives on the server, not in your browser tab. Close the laptop, switch apps, go to class — the document keeps growing.</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-icon">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h4"/></svg>
+            </span>
+            <h3>Google Docs or local docs</h3>
+            <p>Connect Google with OAuth to create a fresh Doc or continue an existing one. No Google account? Local documents work instantly with zero setup.</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-icon">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h3l2.5-7 4 14 3-10 2 3H21"/></svg>
+            </span>
+            <h3>Human-paced rhythm</h3>
+            <p>Bursts of words, quick beats inside sentences, longer breaths between paragraphs and the occasional thinking pause — all fitted to your chosen duration.</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-icon">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7V5h16v2M12 5v14M9 19h6"/><path d="M17.5 15.5l2 2 3-3.5" transform="translate(-1 1)"/></svg>
+            </span>
+            <h3>Typos &amp; fixes</h3>
+            <p>Plausible slips — a swapped pair of letters, a doubled key — get backspaced and corrected a beat later. Your final text is always exactly your draft.</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-icon">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/><path d="M12 8v4l3 2"/></svg>
+            </span>
+            <h3>End-of-session revision sweep</h3>
+            <p>After the last word lands, OpenDrip re-reads a few spots — deleting and retyping words (sometimes with a quick typo) to leave real editing activity behind.</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-icon">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5v14M18 5v14M9 12h6"/><rect x="3" y="3" width="18" height="18" rx="4"/></svg>
+            </span>
+            <h3>Pause, resume, timelapse</h3>
+            <p>Pause mid-drip and pick up exactly where you left off. Scrub the timelapse to replay how the document grew, with a version-history timeline at every step.</p>
+          </article>
+        </div>
+        <ul class="feature-pills">
+          <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Word-by-word playback</li>
+          <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Work window with timezones</li>
+          <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Durations from 1 minute to 30 days</li>
+          <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Unlimited simultaneous drips</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============================== HOW IT WORKS ============================== -->
+    <section class="section how" id="how">
+      <div class="container">
+        <div class="section-head center">
+          <p class="eyebrow">How it works</p>
+          <h2>From draft to doc in four steps.</h2>
+        </div>
+        <ol class="steps">
+          <li class="step">
+            <span class="step-num">1</span>
+            <h3>Paste your draft</h3>
+            <p>Drop in any text — an essay, a report, a blog post. OpenDrip never rewrites or generates a single word.</p>
+          </li>
+          <li class="step">
+            <span class="step-num">2</span>
+            <h3>Pick a duration</h3>
+            <p>From 30 minutes to a full week, or any custom window. The same draft simply spreads across more or less time.</p>
+          </li>
+          <li class="step">
+            <span class="step-num">3</span>
+            <h3>Choose where it lands</h3>
+            <p>Create a new Google Doc, continue an existing one, or drip into a built-in local document.</p>
+          </li>
+          <li class="step">
+            <span class="step-num">4</span>
+            <h3>Press start &amp; walk away</h3>
+            <p>The server handles the pacing, typos and revisions. Watch it live, scrub the timelapse, or just check back later.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ============================== SELF-HOST ============================== -->
+    <section class="section selfhost" id="selfhost">
+      <div class="container">
+        <div class="selfhost-panel">
+          <div class="selfhost-copy">
+            <p class="eyebrow eyebrow-light">Self-hosted by design</p>
+            <h2>Your machine. Your drafts.<br>Your drip.</h2>
+            <p>OpenDrip is a single Node.js process with zero npm dependencies and one SQLite file. No cloud account, no subscription, no word cap — clone it, run it, own it.</p>
+            <ul class="selfhost-list">
+              <li><span class="selfhost-check" aria-hidden="true">✓</span><div><strong>Zero dependencies.</strong> Uses Node's built-in SQLite, HTTP server and fetch. <code>npm install</code> is not even needed.</div></li>
+              <li><span class="selfhost-check" aria-hidden="true">✓</span><div><strong>Google Docs is optional.</strong> Local documents work out of the box. Add OAuth credentials in <code>.env</code> when you want Google Docs.</div></li>
+              <li><span class="selfhost-check" aria-hidden="true">✓</span><div><strong>MIT licensed.</strong> Read it, audit it, fork it, ship it.</div></li>
+            </ul>
+            <div class="selfhost-actions">
+              <a class="btn btn-primary btn-lg" href="/app">Open the dashboard</a>
+              <a class="btn btn-outline-light btn-lg" href="#faq">Read the FAQ</a>
+            </div>
+          </div>
+          <div class="selfhost-code">
+            <div class="code-card">
+              <div class="code-card-head">
+                <span class="code-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="code-title">terminal</span>
+                <button class="code-copy" type="button" data-copy="cd OpenDrip
+npm start
+# → http://localhost:8787/app" aria-label="Copy commands">Copy</button>
+              </div>
+              <pre><code><span class="c-comment"># Requires Node.js 22.13 or newer — nothing else</span>
+<span class="c-prompt">$</span> cd OpenDrip
+<span class="c-prompt">$</span> npm start
+<span class="c-ok">✓</span> OpenDrip is dripping on <span class="c-accent">http://localhost:8787</span></code></pre>
+            </div>
+            <div class="code-card code-card-alt">
+              <div class="code-card-head">
+                <span class="code-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="code-title">docker</span>
+                <button class="code-copy" type="button" data-copy="docker compose up -d --build" aria-label="Copy Docker command">Copy</button>
+              </div>
+              <pre><code><span class="c-prompt">$</span> docker compose up -d --build
+<span class="c-comment"># data lives in a Docker volume, Google keys go in .env</span></code></pre>
+            </div>
+            <div class="selfhost-env">
+              <span class="label">Optional — enable Google Docs</span>
+              <code>GOOGLE_CLIENT_ID=…  GOOGLE_CLIENT_SECRET=…  BASE_URL=http://localhost:8787</code>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================== FAQ ============================== -->
+    <section class="section faq" id="faq">
+      <div class="container faq-wrap">
+        <div class="section-head">
+          <p class="eyebrow">FAQ</p>
+          <h2>Questions, answered.</h2>
+        </div>
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary>Is OpenDrip really free? <span class="faq-icon" aria-hidden="true"></span></summary>
+            <div class="faq-answer"><p>Yes — MIT licensed, no accounts, no daily word caps, no “Pro” tier. Every feature Dripwriter puts behind a paywall is included: background drips, word-by-word typing, typos and fixes, the revision sweep, custom durations up to a week and beyond, work windows and unlimited active drips. Self-host it for yourself or your friends.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Do I need a Google account? <span class="faq-icon" aria-hidden="true"></span></summary>
+            <div class="faq-answer"><p>No. OpenDrip ships with local documents that work instantly and need no setup. If you want drips to land in Google Docs, connect your own Google OAuth client (it takes about five minutes — see the README) and sign in from Settings.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How does a drip work? <span class="faq-icon" aria-hidden="true"></span></summary>
+            <div class="faq-answer"><p>The planner splits your draft into short bursts (or single words in word-by-word mode) and fits them to your duration with human rhythm: quick stretches inside sentences, longer pauses between paragraphs, occasional thinking breaks. When typos are enabled, a plausible slip is typed, backspaced and corrected. The optional revision sweep re-reads a few words at the end. In every case the final document contains your exact draft.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I close the tab? What if my computer sleeps? <span class="faq-icon" aria-hidden="true"></span></summary>
+            <div class="faq-answer"><p>Close the tab, switch apps, walk away — the engine runs in the OpenDrip server process, not the browser. If the server itself is asleep or switched off, the active clock pauses and resumes where it left off when the server comes back. For truly all-day drips, run OpenDrip on an always-on machine or a small VPS.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What is the work window? <span class="faq-icon" aria-hidden="true"></span></summary>
+            <div class="faq-answer"><p>Choose the hours when OpenDrip is allowed to write, in your timezone (for example 09:00–23:00). Writing time only counts inside that window, so a 6-hour drip started in the evening naturally continues the next morning — like a real person who sleeps.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Does OpenDrip rewrite my text or use AI? <span class="faq-icon" aria-hidden="true"></span></summary>
+            <div class="faq-answer"><p>No. OpenDrip has no AI features and never edits, paraphrases or “humanizes” your writing. It types exactly the draft you paste — it only controls when each word appears.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Where is my data stored? <span class="faq-icon" aria-hidden="true"></span></summary>
+            <div class="faq-answer"><p>Everything lives in a single SQLite file inside the <code>data/</code> folder on the machine running OpenDrip: drafts, drips, local documents and (if you connect Google) your OAuth tokens. The only outbound traffic is to the Google Docs API when you use Google Docs.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Is this okay to use for schoolwork? <span class="faq-icon" aria-hidden="true"></span></summary>
+            <div class="faq-answer"><p>OpenDrip is a pacing tool, not a ghostwriter. It doesn't write anything for you — it spaces out text you already have. Use it for your own work, follow your school's or employer's rules about how work is produced, and don't use it to misrepresent someone else's writing as your own.</p></div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================== FINAL CTA ============================== -->
+    <section class="final-cta">
+      <div class="container final-cta-inner">
+        <div>
+          <h2>Ready to drip?</h2>
+          <p>Paste your draft and start in under a minute.</p>
+        </div>
+        <a class="btn btn-primary btn-lg" href="/app">
+          Open OpenDrip
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <a class="brand" href="/" aria-label="OpenDrip home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#14171C"/><path d="M16 5.6c3.7 4.6 7.2 8.4 7.2 12.7A7.2 7.2 0 0 1 8.8 18.3c0-4.3 3.5-8.1 7.2-12.7Z" fill="#4F7BFF"/><rect x="14.1" y="14.4" width="2.6" height="6.6" rx="1.3" fill="#fff"/></svg>
+          </span>
+          <span class="brand-name">OpenDrip</span>
+        </a>
+        <p>Paste once. Let it drip in. Free &amp; open-source paced writing for Google Docs and local documents.</p>
+      </div>
+      <div class="footer-cols">
+        <div>
+          <span class="label">Product</span>
+          <a href="/app">Dashboard</a>
+          <a href="#features">Features</a>
+          <a href="#how">How it works</a>
+        </div>
+        <div>
+          <span class="label">Project</span>
+          <a href="#selfhost">Self-host</a>
+          <a href="#faq">FAQ</a>
+          <a href="/app#settings">Settings</a>
+        </div>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <span>© 2026 OpenDrip contributors · MIT License</span>
+      <span>Not affiliated with Google or Dripwriter. Use responsibly — pace your own words.</span>
+    </div>
+  </footer>
+
+  <script type="module" src="/js/landing.js"></script>
+</body>
+</html>

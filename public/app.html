@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpenDrip — Dashboard</title>
+  <meta name="description" content="OpenDrip dashboard: compose a drip, watch it land live, scrub the timelapse and manage your documents.">
+  <meta name="theme-color" content="#f6f3ec">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body class="app">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/" aria-label="OpenDrip home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#14171C"/><path d="M16 5.6c3.7 4.6 7.2 8.4 7.2 12.7A7.2 7.2 0 0 1 8.8 18.3c0-4.3 3.5-8.1 7.2-12.7Z" fill="#4F7BFF"/><rect x="14.1" y="14.4" width="2.6" height="6.6" rx="1.3" fill="#fff"/></svg>
+        </span>
+        <span class="brand-name">OpenDrip</span>
+      </a>
+
+      <nav class="tabs" id="tabs" aria-label="Dashboard sections">
+        <a class="tab" href="#composer" data-tab="composer">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          <span>Composer</span>
+        </a>
+        <a class="tab" href="#drips" data-tab="drips">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c3.2 4 6 7 6 10.5a6 6 0 0 1-12 0C6 10 8.8 7 12 3Z"/></svg>
+          <span>Drips</span>
+          <span class="tab-badge" id="tab-badge" hidden>0</span>
+        </a>
+        <a class="tab" href="#documents" data-tab="documents">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>
+          <span>Documents</span>
+        </a>
+        <a class="tab" href="#settings" data-tab="settings">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+          <span>Settings</span>
+        </a>
+      </nav>
+
+      <div class="topbar-right">
+        <span class="top-pill" id="top-google" title="Google Docs connection">
+          <i class="live-dot"></i><span id="top-google-text">Google Docs</span>
+        </span>
+        <a class="btn btn-primary btn-sm" href="#composer" id="top-new">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          <span>New drip</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="app-main">
+
+    <!-- ================================ COMPOSER ================================ -->
+    <section class="view" id="view-composer" hidden>
+      <div class="view-head">
+        <div>
+          <h1 class="view-title">New drip</h1>
+          <p class="view-sub">Paste your draft, choose a pace, and let OpenDrip type it in for you.</p>
+        </div>
+      </div>
+
+      <div class="composer-grid">
+        <form class="composer-form" id="composer-form" novalidate autocomplete="off">
+          <div class="card composer-card">
+
+            <div class="card-section">
+              <div class="section-row">
+                <label class="label" for="draft-input">Your draft</label>
+                <button type="button" class="link-btn" id="draft-clear" hidden>Clear draft</button>
+              </div>
+              <textarea id="draft-input" class="draft-input" rows="9" spellcheck="false" placeholder="Paste your draft here…"></textarea>
+              <div class="draft-meta">
+                <span id="draft-words">0 words</span>
+                <span id="draft-chars">0 characters</span>
+                <span id="draft-read">~0 min read</span>
+              </div>
+            </div>
+
+            <div class="card-section card-section-row">
+              <label class="label" for="title-input">Title</label>
+              <input type="text" id="title-input" maxlength="120" placeholder="Optional — named from the first line" autocomplete="off">
+            </div>
+
+            <div class="card-section">
+              <div class="section-row">
+                <span class="label" id="duration-label">Duration</span>
+                <span class="section-note" id="duration-note"></span>
+              </div>
+              <div class="chip-row" id="duration-presets" role="group" aria-labelledby="duration-label"></div>
+              <div class="custom-duration" id="custom-duration" hidden>
+                <input type="number" id="custom-value" min="1" max="43200" step="1" value="45" inputmode="numeric" aria-label="Custom duration">
+                <select id="custom-unit" aria-label="Duration unit">
+                  <option value="minutes">minutes</option>
+                  <option value="hours">hours</option>
+                  <option value="days">days</option>
+                </select>
+                <span class="hint">1 minute to 30 days</span>
+              </div>
+            </div>
+
+            <div class="card-section">
+              <span class="label">Where it lands</span>
+              <div class="target-grid" id="target-grid" role="radiogroup" aria-label="Where the drip writes">
+                <button type="button" class="target-option" data-target="local-new" role="radio" aria-checked="false">
+                  <span class="target-icon">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M12 11v6M9 14h6"/></svg>
+                  </span>
+                  <span class="target-copy"><strong>New local doc</strong><span>A fresh document in OpenDrip</span></span>
+                  <span class="target-check" aria-hidden="true"></span>
+                </button>
+                <button type="button" class="target-option" data-target="local-existing" role="radio" aria-checked="false">
+                  <span class="target-icon green">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>
+                  </span>
+                  <span class="target-copy"><strong>Existing local doc</strong><span>Continue one of your documents</span></span>
+                  <span class="target-check" aria-hidden="true"></span>
+                </button>
+                <button type="button" class="target-option" data-target="google-new" role="radio" aria-checked="false">
+                  <span class="target-icon gdoc">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z" fill="#1a73e8"/><path d="M14 2v5h5" fill="#a8c7fa"/><path d="M8 12h8M8 15.5h8M8 19h5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>
+                  </span>
+                  <span class="target-copy"><strong>New Google Doc</strong><span>Created in your Google Drive</span></span>
+                  <span class="target-check" aria-hidden="true"></span>
+                </button>
+                <button type="button" class="target-option" data-target="google-existing" role="radio" aria-checked="false">
+                  <span class="target-icon gdoc">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z" fill="#1a73e8"/><path d="M14 2v5h5" fill="#a8c7fa"/><path d="M8 12h8M8 15.5h8M8 19h5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>
+                  </span>
+                  <span class="target-copy"><strong>Existing Google Doc</strong><span>Paste a Docs link to continue it</span></span>
+                  <span class="target-check" aria-hidden="true"></span>
+                </button>
+              </div>
+              <div class="target-extra" id="target-extra"></div>
+              <p class="hint target-google-note" id="google-note" hidden>
+                Google Docs isn't connected yet.
+                <a class="link-btn" href="#settings">Set it up in Settings →</a>
+                Local documents work instantly.
+              </p>
+            </div>
+
+            <div class="card-section">
+              <span class="label">Rhythm</span>
+              <div class="switch-list">
+                <label class="switch-row">
+                  <span class="switch-copy"><strong>Word-by-word typing</strong><span class="hint">One word at a time for a slower, more deliberate feel.</span></span>
+                  <input type="checkbox" id="opt-word" class="sr-only">
+                  <span class="switch" aria-hidden="true"></span>
+                </label>
+                <label class="switch-row">
+                  <span class="switch-copy"><strong>Typos &amp; fixes</strong><span class="hint">Occasional slips get backspaced and corrected a beat later.</span></span>
+                  <input type="checkbox" id="opt-typos" class="sr-only" checked>
+                  <span class="switch" aria-hidden="true"></span>
+                </label>
+                <label class="switch-row">
+                  <span class="switch-copy"><strong>End-of-session revision sweep</strong><span class="hint">Re-reads and retypes a few words after the last line lands.</span></span>
+                  <input type="checkbox" id="opt-revise" class="sr-only">
+                  <span class="switch" aria-hidden="true"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="card-section">
+              <label class="switch-row">
+                <span class="switch-copy"><strong>Work window</strong><span class="hint">Only write during certain hours — a 6-hour drip started at 9 PM continues the next morning.</span></span>
+                <input type="checkbox" id="ww-enabled" class="sr-only">
+                <span class="switch" aria-hidden="true"></span>
+              </label>
+              <div class="ww-fields" id="ww-fields" hidden>
+                <label class="ww-field"><span class="label">From</span><input type="time" id="ww-start" value="09:00"></label>
+                <label class="ww-field"><span class="label">To</span><input type="time" id="ww-end" value="23:00"></label>
+                <label class="ww-field ww-tz"><span class="label">Timezone</span><select id="ww-tz"></select></label>
+              </div>
+            </div>
+
+            <div class="composer-submit">
+              <div class="notice notice-danger" id="composer-error" role="alert" hidden></div>
+              <button type="submit" class="btn btn-primary btn-lg btn-block" id="start-btn">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5l12 7-12 7V5z"/></svg>
+                <span id="start-btn-text">Start dripping</span>
+              </button>
+              <p class="hint center">Runs on the server — you can close this tab once it starts.</p>
+            </div>
+          </div>
+        </form>
+
+        <aside class="composer-aside">
+          <div class="card preview-card">
+            <div class="preview-head">
+              <span class="label">Preview</span>
+              <span class="pill pill-soft" id="preview-badge">1h</span>
+            </div>
+            <div class="preview-paper">
+              <p class="preview-title" id="preview-title">Your title</p>
+              <p class="preview-text" id="preview-text"><span class="preview-empty">Your draft will appear here as you paste it.</span></p>
+            </div>
+            <div class="preview-stats">
+              <div><span class="label">Words</span><strong id="stat-words">0</strong></div>
+              <div><span class="label">Duration</span><strong id="stat-duration">1h</strong></div>
+              <div><span class="label">Pace</span><strong id="stat-pace">—</strong></div>
+              <div><span class="label">Ends</span><strong id="stat-ends">—</strong></div>
+            </div>
+          </div>
+
+          <div class="aside-note">
+            <span class="aside-note-icon" aria-hidden="true">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg>
+            </span>
+            <p><strong>Your words, your pace.</strong> OpenDrip only schedules text you wrote — it never generates, rewrites or “humanizes” anything. The final document is always exactly your draft.</p>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ================================= DRIPS ================================= -->
+    <section class="view" id="view-drips" hidden>
+      <div class="view-head">
+        <div>
+          <h1 class="view-title">Drips</h1>
+          <p class="view-sub">Every drip you've started — live and finished.</p>
+        </div>
+        <a class="btn btn-primary" href="#composer">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          New drip
+        </a>
+      </div>
+      <div class="filter-row" id="drip-filters" role="group" aria-label="Filter drips"></div>
+      <div class="drips-list" id="drips-list"></div>
+    </section>
+
+    <!-- ============================== DRIP DETAIL ============================== -->
+    <section class="view" id="view-detail" hidden>
+      <div class="detail-top">
+        <a href="#drips" class="back-link">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+          All drips
+        </a>
+        <div class="detail-actions" id="detail-actions"></div>
+      </div>
+
+      <div class="detail-head" id="detail-head"></div>
+      <div class="detail-banners" id="detail-banners"></div>
+
+      <div class="detail-grid" id="detail-grid">
+        <div class="detail-left">
+          <div class="card paper-card">
+            <div class="paper-toolbar">
+              <div class="paper-doc">
+                <span class="paper-doc-icon" id="paper-doc-icon"></span>
+                <div class="paper-doc-meta">
+                  <strong id="paper-title">Loading…</strong>
+                  <span id="paper-sub"></span>
+                </div>
+              </div>
+              <span class="viewing-badge" id="viewing-badge" hidden>
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/><path d="M12 8v4l3 2"/></svg>
+                Viewing history
+              </span>
+            </div>
+            <div class="paper-scroll" id="paper-scroll">
+              <div class="paper">
+                <div class="paper-inner" id="paper-content"></div>
+              </div>
+            </div>
+            <div class="timelapse">
+              <button class="tl-btn" id="tl-play" type="button" title="Play timelapse" aria-label="Play timelapse">
+                <svg class="icon tl-icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5l12 7-12 7V5z"/></svg>
+                <svg class="icon tl-icon-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4.2" height="14" rx="1.2"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.2"/></svg>
+              </button>
+              <input type="range" id="tl-slider" min="0" max="0" value="0" step="1" aria-label="Timelapse position">
+              <span class="tl-pos" id="tl-pos">Live</span>
+              <button class="btn btn-soft btn-sm" id="tl-live" type="button">Jump to live</button>
+            </div>
+          </div>
+          <div class="stats-row" id="detail-stats"></div>
+        </div>
+
+        <aside class="detail-right">
+          <div class="card timeline-card">
+            <div class="timeline-head">
+              <div>
+                <span class="label">Version history</span>
+                <h3 id="timeline-count">No activity yet</h3>
+              </div>
+              <button class="link-btn" id="timeline-live" type="button">Latest</button>
+            </div>
+            <ol class="timeline" id="timeline"></ol>
+          </div>
+          <div class="card details-card" id="detail-meta"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- =============================== DOCUMENTS =============================== -->
+    <section class="view" id="view-documents" hidden>
+      <div class="view-head">
+        <div>
+          <h1 class="view-title">Documents</h1>
+          <p class="view-sub">Local documents that drips write into, stored in your OpenDrip database.</p>
+        </div>
+        <button class="btn btn-ghost" id="new-doc-btn" type="button">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          New blank document
+        </button>
+      </div>
+      <div class="docs-list" id="docs-list"></div>
+    </section>
+
+    <!-- ================================ SETTINGS ================================ -->
+    <section class="view" id="view-settings" hidden>
+      <div class="view-head">
+        <div>
+          <h1 class="view-title">Settings</h1>
+          <p class="view-sub">Google Docs connection, server details and how OpenDrip treats your data.</p>
+        </div>
+      </div>
+      <div class="settings-grid">
+        <div class="card settings-card" id="google-card"></div>
+        <div class="card settings-card" id="server-card"></div>
+        <div class="card settings-card" id="about-card"></div>
+      </div>
+    </section>
+
+    <!-- Not found -->
+    <section class="view" id="view-missing" hidden>
+      <div class="card empty-state" style="margin-top: 24px">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9.5c.3-1.3 1.4-2 3-2 1.8 0 3 .9 3 2.4 0 2-2.6 2-2.6 4"/><path d="M12.4 17.5h.01"/></svg>
+        <strong>This drip doesn't exist anymore</strong>
+        <p>It may have been deleted. Head back to your drips to see what's still running.</p>
+        <a class="btn btn-primary" href="#drips" style="margin-top: 8px">Back to drips</a>
+      </div>
+    </section>
+  </main>
+
+  <!-- Confirm dialog -->
+  <dialog id="confirm-dialog" aria-labelledby="confirm-title">
+    <form method="dialog">
+      <div class="dialog-body">
+        <h3 id="confirm-title">Are you sure?</h3>
+        <p id="confirm-message"></p>
+      </div>
+      <div class="dialog-actions">
+        <button class="btn btn-ghost" value="cancel" id="confirm-cancel" type="submit">Cancel</button>
+        <button class="btn btn-danger" value="confirm" id="confirm-ok" type="submit">Confirm</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Document preview dialog -->
+  <dialog id="doc-dialog" class="dialog-wide" aria-labelledby="doc-dialog-title">
+    <div class="doc-dialog-head">
+      <div class="doc-dialog-meta">
+        <h3 id="doc-dialog-title">Document</h3>
+        <span id="doc-dialog-sub" class="hint"></span>
+      </div>
+      <div class="doc-dialog-actions">
+        <a class="btn btn-ghost btn-sm" id="doc-dialog-export" href="#" download>
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/></svg>
+          Export .txt
+        </a>
+        <button class="btn btn-danger-ghost btn-sm" id="doc-dialog-delete" type="button">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 12.5h9l1-12.5"/></svg>
+          Delete
+        </button>
+        <button class="icon-btn" id="doc-dialog-close" type="button" aria-label="Close preview">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="doc-dialog-body">
+      <div class="paper paper-dialog">
+        <div class="paper-inner" id="doc-dialog-content"></div>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

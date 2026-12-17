@@ -1,0 +1,25 @@
+{
+  "name": "opendrip",
+  "version": "1.0.0",
+  "description": "Free & open-source paced writing for Google Docs and local documents. Paste your draft, pick a duration, and let it drip in.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node --test",
+    "check": "node --check server/index.js && node --test"
+  },
+  "keywords": [
+    "writing",
+    "google-docs",
+    "paced-writing",
+    "drip",
+    "auto-typer",
+    "self-hosted",
+    "open-source"
+  ]
+}

@@ -1,0 +1,22 @@
+services:
+  opendrip:
+    build: .
+    container_name: opendrip
+    restart: unless-stopped
+    ports:
+      # Bound to localhost on purpose — see "Exposing OpenDrip to a network" in README.md.
+      - "127.0.0.1:8787:8787"
+    environment:
+      PORT: 8787
+      HOST: 0.0.0.0
+      OPENDRIP_DATA_DIR: /data
+      # Compose reads these from a local .env file (if present) or your shell.
+      BASE_URL: ${BASE_URL:-http://localhost:8787}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-}
+    volumes:
+      - opendrip-data:/data
+
+volumes:
+  opendrip-data:
