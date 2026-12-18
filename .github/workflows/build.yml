@@ -39,15 +39,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: linux-x64, os: ubuntu-latest }
-          - { name: macos-arm64, os: macos-latest }
-          - { name: macos-x64, os: macos-15-intel }
-          - { name: windows-x64, os: windows-latest }
+          - { name: linux-x64, os: ubuntu-latest, node: 24 }
+          - { name: macos-arm64, os: macos-latest, node: 24 }
+          # Node 24's darwin-x64 binary leaves only ~112 bytes of Mach-O header
+          # padding; postject needs 152 and corrupts the injected binary. Node 22
+          # has plenty of room (and is still a supported runtime).
+          - { name: macos-x64, os: macos-15-intel, node: 22.24.0 }
+          - { name: windows-x64, os: windows-latest, node: 24 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
       - name: Build single executable

@@ -338,6 +338,8 @@ There is no build step to run from source and no runtime dependency tree: edit f
 
 `npm run build:sea` does the same build locally: it bundles `server/sea-entry.js` with esbuild (embedding everything under `public/` as a virtual asset module), turns the bundle into a Node single-executable application blob, and injects it into a copy of the Node binary with postject (re-signing the binary on macOS). The resulting `dist/opendrip-<platform>-<arch>` is fully self-contained — no Node.js install, no `node_modules`, no `public/` folder needed.
 
+The macOS Intel build uses Node 22.24.0: Node 24's `darwin-x64` binary has too little Mach-O header padding for postject's new segment, which corrupts the injected executable at launch. Node 22 has ample room and is the same runtime version source users need.
+
 ---
 
 ## License

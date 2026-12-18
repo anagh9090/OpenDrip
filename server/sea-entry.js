@@ -2,6 +2,7 @@
  * The web assets (public/**) are embedded via the virtual:embedded-assets
  * module and registered before the CLI starts. */
 
+import './quiet-warnings.js';
 import { setEmbeddedAssets } from './assets.js';
 import { EMBEDDED_ASSETS } from 'virtual:embedded-assets';
 import { runCli } from './cli.js';

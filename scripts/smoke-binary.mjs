@@ -62,6 +62,7 @@ async function main() {
   assert(version.status === 0, `--version exited ${version.status}: ${version.stderr}`);
   assert(/OpenDrip \d+\.\d+\.\d+/.test(version.stdout), `unexpected --version output: ${version.stdout}`);
   assert(/single executable/.test(version.stdout), '--version should mention single executable');
+  assert(!/ExperimentalWarning/.test(version.stderr), `--version printed a Node warning: ${version.stderr}`);
   console.log(`[smoke] ${version.stdout.trim()}`);
 
   const help = run(['--help']);
