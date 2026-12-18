@@ -12,7 +12,8 @@ import { GoogleError, googleDocUrl } from './google.js';
 export const TICK_INTERVAL_MS = 250;
 const MAX_TICK_DELTA_MS = 10_000; // gaps longer than this are treated as server downtime
 const MAX_STEPS_PER_TICK = 3;
-const ACTIVE_STATUSES = new Set(['running', 'paused']);
+const ACTIVE_STATUSES = new Set(['running', 'paused', 'scheduled']);
+const MAX_SCHEDULE_AHEAD_MS = 365 * 24 * 60 * 60 * 1000;
 
 const STEP_LABELS = {
   text: 'Continued writing',
@@ -64,7 +65,17 @@ export function computePrefix(baseContent) {
 export function createEngine({ store, google, now = () => Date.now() }) {
   const endCache = new Map();
   let timer = null;
-  let ticking = false;
+  let queue = Promise.resolve();
+
+  /** Serialize engine work (ticks and "finish now") so steps are never applied twice. */
+  function serialize(fn) {
+    const run = queue.then(fn, fn);
+    queue = run.then(
+      () => {},
+      () => {},
+    );
+    return run;
+  }
 
   function requireDrip(id) {
     const drip = store.getDrip(id);
@@ -108,6 +119,8 @@ export function createEngine({ store, google, now = () => Date.now() }) {
       stepIndex: drip.step_index,
       createdAt: drip.created_at,
       startedAt: drip.started_at,
+      startAt: drip.start_at ?? null,
+      scheduled: drip.status === 'scheduled',
       endsAt: drip.ends_at,
       pausedAt: drip.paused_at,
       completedAt: drip.completed_at,
@@ -134,7 +147,10 @@ export function createEngine({ store, google, now = () => Date.now() }) {
     if (after != null && !Number.isFinite(after)) throw new HttpError(400, 'Invalid event cursor.');
     const events = store.listEvents(id, after);
     const detail = { drip: summary(drip), events, serverNow: now() };
-    if (after == null) detail.baseContent = drip.base_content;
+    if (after == null) {
+      detail.baseContent = drip.base_content;
+      detail.text = drip.text;
+    }
     return detail;
   }
 
@@ -215,7 +231,7 @@ export function createEngine({ store, google, now = () => Date.now() }) {
     throw new HttpError(400, 'Unknown target type. Use "local" or "google".');
   }
 
-  async function createDrip({ title, text, durationMs, options = {}, workWindow = null, target }) {
+  async function createDrip({ title, text, durationMs, options = {}, workWindow = null, target, startAt = null }) {
     const normalized = validateDraft(text);
     const dur = validateDuration(durationMs);
     const opts = { ...DEFAULT_OPTIONS, ...(options ?? {}) };
@@ -228,6 +244,16 @@ export function createEngine({ store, google, now = () => Date.now() }) {
     if (!cleanTitle) cleanTitle = deriveTitle(normalized);
 
     const createdAt = now();
+    let startAtMs = null;
+    if (startAt != null && startAt !== '') {
+      const n = Number(startAt);
+      if (!Number.isFinite(n)) throw new HttpError(400, 'Start time is invalid.');
+      if (n < createdAt + 1000) throw new HttpError(400, 'Scheduled start time must be in the future.');
+      if (n > createdAt + MAX_SCHEDULE_AHEAD_MS) {
+        throw new HttpError(400, 'Scheduled start time can be at most a year ahead.');
+      }
+      startAtMs = Math.round(n);
+    }
     const prepared = await prepareTarget(target, cleanTitle);
     const prefix = computePrefix(prepared.baseContent);
 
@@ -247,12 +273,13 @@ export function createEngine({ store, google, now = () => Date.now() }) {
       target_doc_id: prepared.targetDocId,
       target_url: prepared.targetUrl,
       doc_title: prepared.docTitle,
-      status: 'running',
+      status: startAtMs != null ? 'scheduled' : 'running',
       duration_ms: dur,
       active_ms: 0,
-      last_tick_at: createdAt,
-      started_at: createdAt,
-      ends_at: estimateEnd(createdAt, dur, workWindow),
+      last_tick_at: startAtMs ?? createdAt,
+      started_at: startAtMs ?? createdAt,
+      start_at: startAtMs,
+      ends_at: estimateEnd(startAtMs ?? createdAt, dur, workWindow),
       paused_at: null,
       total_paused_ms: 0,
       completed_at: null,
@@ -271,6 +298,7 @@ export function createEngine({ store, google, now = () => Date.now() }) {
       updated_at: createdAt,
     };
     store.createDrip(drip);
+    if (startAtMs != null) addLifecycleEvent(drip.id, 'scheduled', 'Scheduled', createdAt);
     return store.getDrip(drip.id);
   }
 
@@ -418,18 +446,31 @@ export function createEngine({ store, google, now = () => Date.now() }) {
     }
   }
 
-  async function tick() {
-    if (ticking) return;
-    ticking = true;
-    try {
+  function activateScheduled(drip, at, label) {
+    store.updateDrip(drip.id, {
+      status: 'running',
+      start_at: null,
+      started_at: at,
+      last_tick_at: at,
+      ends_at: estimateEnd(at, drip.duration_ms, drip.work_window),
+      updated_at: at,
+    });
+    addLifecycleEvent(drip.id, 'started', label, at);
+    endCache.delete(drip.id);
+  }
+
+  function tick() {
+    return serialize(async () => {
       const at = now();
+      const scheduled = store.listDripsByStatus('scheduled');
+      for (const drip of scheduled) {
+        if (drip.start_at != null && drip.start_at <= at) activateScheduled(drip, at, 'Started writing');
+      }
       const running = store.listDripsByStatus('running');
       for (const drip of running) {
         await tickDrip(drip, at);
       }
-    } finally {
-      ticking = false;
-    }
+    });
   }
 
   function start(intervalMs = TICK_INTERVAL_MS) {
@@ -481,16 +522,100 @@ export function createEngine({ store, google, now = () => Date.now() }) {
     return store.getDrip(id);
   }
 
+  function startNow(id) {
+    const drip = requireDrip(id);
+    if (drip.status !== 'scheduled') {
+      throw new HttpError(409, `Only a scheduled drip can be started now (this one is ${drip.status}).`);
+    }
+    const at = now();
+    activateScheduled(drip, at, 'Started now');
+    return store.getDrip(id);
+  }
+
   function stopDrip(id) {
     const drip = requireDrip(id);
-    if (!['running', 'paused', 'error'].includes(drip.status)) {
+    if (!['running', 'paused', 'error', 'scheduled'].includes(drip.status)) {
       throw new HttpError(409, `This drip is already ${drip.status}.`);
     }
     const at = now();
-    store.updateDrip(id, { status: 'stopped', completed_at: at, ends_at: at, paused_at: null, last_tick_at: at, updated_at: at });
-    addLifecycleEvent(id, 'stopped', 'Stopped', at);
+    const wasScheduled = drip.status === 'scheduled';
+    store.updateDrip(id, {
+      status: 'stopped',
+      completed_at: at,
+      ends_at: at,
+      paused_at: null,
+      start_at: null,
+      last_tick_at: at,
+      updated_at: at,
+    });
+    addLifecycleEvent(id, 'stopped', wasScheduled ? 'Cancelled' : 'Stopped', at);
     endCache.delete(id);
     return store.getDrip(id);
+  }
+
+  /** Write every remaining step immediately, then complete the drip. */
+  function finish(id) {
+    return serialize(async () => {
+      const drip = requireDrip(id);
+      if (drip.status !== 'running' && drip.status !== 'paused') {
+        throw new HttpError(409, `Only a running or paused drip can be finished now (this one is ${drip.status}).`);
+      }
+      const at = now();
+      const steps = drip.plan;
+      let stepIndex = drip.step_index;
+      let wordsDone = drip.words_done;
+      const stillActive = () => {
+        const current = store.getDrip(drip.id);
+        return current && (current.status === 'running' || current.status === 'paused') ? current : null;
+      };
+      try {
+        while (stepIndex < steps.length) {
+          if (!stillActive()) return null;
+          const step = steps[stepIndex];
+          await applyStep(drip, step, at);
+          store.addEvent(drip.id, eventForStep(drip, step, stepIndex, at));
+          wordsDone = step.wordsAfter;
+          stepIndex++;
+        }
+      } catch (err) {
+        const message = err?.message || 'Unknown error';
+        store.updateDrip(drip.id, {
+          status: 'error',
+          error: message,
+          step_index: stepIndex,
+          words_done: wordsDone,
+          last_tick_at: at,
+          updated_at: at,
+        });
+        store.addEvent(drip.id, { ts: at, type: 'error', label: `Stopped with an error: ${message}`, words: wordsDone, chars: 0, op: null });
+        endCache.delete(id);
+        throw toHttpError(err);
+      }
+      if (!stillActive()) return null;
+      store.updateDrip(id, {
+        status: 'completed',
+        completed_at: at,
+        ends_at: at,
+        paused_at: null,
+        active_ms: drip.duration_ms,
+        last_tick_at: at,
+        step_index: stepIndex,
+        words_done: drip.words_total,
+        error: null,
+        updated_at: at,
+      });
+      endCache.delete(id);
+      store.addEvent(id, {
+        ts: at,
+        type: 'completed',
+        label: drip.options?.revisionSweep ? 'Finished writing & final revision' : 'Finished writing',
+        words: drip.words_total,
+        chars: 0,
+        op: null,
+      });
+      if (drip.target_type === 'google') await verifyGoogleDrip(drip, at);
+      return store.getDrip(id);
+    });
   }
 
   function deleteDrip(id) {
@@ -509,6 +634,8 @@ export function createEngine({ store, google, now = () => Date.now() }) {
     getDrip: (id) => summary(requireDrip(id)),
     pause,
     resume,
+    startNow,
+    finish,
     stop: stopDrip,
     deleteDrip,
     tick,

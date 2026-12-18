@@ -161,3 +161,18 @@ test('makeTypo always changes the word and keeps it similar', () => {
   }
   assert.equal(makeTypo('cat', rng), null);
 });
+
+test('typos are guaranteed for long drafts even with numbers and short words', () => {
+  const text = `The development of the internet began in the late 1960s as a U.S. Department of Defense project called ARPANET. Initially designed to connect a handful of research universities, the network relied on packet-switching technology.
+
+By the 1980s, the introduction of TCP/IP protocols standardized communication between diverse networks. Tim Berners-Lee's invention of the World Wide Web in 1989 transformed the internet from an academic tool into a public platform.
+
+The rapid adoption of web browsers in the mid-1990s fueled an explosion of commercial and social activity, fundamentally reshaping how people communicate, learn, and conduct business around the world.`;
+  for (let seed = 1; seed <= 80; seed++) {
+    const plan = planDrip({ text, durationMs: 60_000, seed, options: { typos: true, revisionSweep: true } });
+    assert.ok(plan.meta.typoCount >= 1, `seed ${seed} had no typos`);
+    const kinds = new Set(plan.steps.map((s) => s.kind));
+    assert.ok(kinds.has('typo') && kinds.has('backspace') && kinds.has('fix'), `seed ${seed} missing typo cycle`);
+    assert.equal(replaySteps(plan.steps), text);
+  }
+});

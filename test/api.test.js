@@ -770,3 +770,184 @@ test('state persists across server restarts in the same data directory', async (
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+/* ------------------------------ quality of life ----------------------------- */
+
+test('scheduled start: create, start now, auto-start, cancel and validation', async () => {
+  const h = await makeServer();
+  try {
+    const startAt = h.clock.now() + 60 * 60_000;
+    const created = await h.request('POST', '/api/drips', {
+      title: 'Scheduled essay',
+      text: 'A scheduled drip waits for its moment and then writes the whole draft.',
+      durationMs: 60_000,
+      options: { typos: false, revisionSweep: false },
+      target: { type: 'local' },
+      startAt,
+    });
+    assert.equal(created.status, 201);
+    const drip = created.json.drip;
+    assert.equal(drip.status, 'scheduled');
+    assert.equal(drip.scheduled, true);
+    assert.equal(drip.startAt, startAt);
+    assert.equal(drip.startedAt, startAt);
+    assert.equal(drip.progress, 0);
+    assert.equal(drip.wordsDone, 0);
+    assert.deepEqual(created.json.events.map((e) => e.type), ['scheduled']);
+    assert.equal(created.json.text, 'A scheduled drip waits for its moment and then writes the whole draft.');
+
+    // Nothing is written while scheduled, even as time passes towards the start.
+    await h.tick(10_000);
+    assert.equal((await h.request('GET', `/api/docs/${drip.targetDocId}`)).json.doc.content, '');
+    const still = (await h.request('GET', `/api/drips/${drip.id}`)).json.drip;
+    assert.equal(still.status, 'scheduled');
+    assert.equal(still.wordsDone, 0);
+
+    // Scheduled drips are active: cannot be deleted, paused, resumed or finished.
+    assert.equal((await h.request('DELETE', `/api/drips/${drip.id}`)).status, 409);
+    assert.equal((await h.request('POST', `/api/drips/${drip.id}/pause`)).status, 409);
+    assert.equal((await h.request('POST', `/api/drips/${drip.id}/resume`)).status, 409);
+    assert.equal((await h.request('POST', `/api/drips/${drip.id}/finish`)).status, 409);
+
+    // Start now begins it immediately and drops the schedule.
+    const started = await h.request('POST', `/api/drips/${drip.id}/start-now`);
+    assert.equal(started.status, 200);
+    assert.equal(started.json.drip.status, 'running');
+    assert.equal(started.json.drip.startAt, null);
+    assert.equal((await h.request('POST', `/api/drips/${drip.id}/start-now`)).status, 409);
+    for (let i = 0; i < 4; i++) await h.tick();
+    const running = (await h.request('GET', `/api/drips/${drip.id}`)).json;
+    assert.ok(running.drip.wordsDone > 0);
+    assert.ok(running.events.some((e) => e.type === 'started'));
+
+    // Finish now lands the rest of the draft exactly.
+    const finished = await h.request('POST', `/api/drips/${drip.id}/finish`);
+    assert.equal(finished.status, 200);
+    assert.equal(finished.json.drip.status, 'completed');
+    assert.equal(finished.json.drip.wordsDone, finished.json.drip.wordsTotal);
+    assert.equal(
+      (await h.request('GET', `/api/docs/${drip.targetDocId}`)).json.doc.content,
+      'A scheduled drip waits for its moment and then writes the whole draft.',
+    );
+    assert.equal((await h.request('POST', `/api/drips/${drip.id}/finish`)).status, 409);
+
+    // A scheduled drip starts automatically once the clock reaches startAt.
+    const later = h.clock.now() + 5_000;
+    const auto = await h.request('POST', '/api/drips', {
+      text: 'This one starts on its own.',
+      durationMs: 60_000,
+      options: { typos: false, revisionSweep: false },
+      target: { type: 'local' },
+      startAt: later,
+    });
+    assert.equal(auto.status, 201);
+    assert.equal(auto.json.drip.status, 'scheduled');
+    h.clock.advance(4_000);
+    await h.app.engine.tick();
+    assert.equal((await h.request('GET', `/api/drips/${auto.json.drip.id}`)).json.drip.status, 'scheduled');
+    h.clock.advance(1_500);
+    await h.app.engine.tick();
+    const autoStarted = (await h.request('GET', `/api/drips/${auto.json.drip.id}`)).json;
+    assert.equal(autoStarted.drip.status, 'running');
+    assert.equal(autoStarted.drip.startAt, null);
+    assert.ok(autoStarted.events.some((e) => e.type === 'started'));
+    await h.runUntilIdle();
+    assert.equal((await h.request('GET', `/api/drips/${auto.json.drip.id}`)).json.drip.status, 'completed');
+
+    // Cancelling a scheduled drip leaves the document empty and allows deletion.
+    const cancelled = await h.request('POST', '/api/drips', {
+      text: 'Never mind.',
+      durationMs: 60_000,
+      target: { type: 'local' },
+      startAt: h.clock.now() + 60_000,
+    });
+    const cancelId = cancelled.json.drip.id;
+    const stopped = await h.request('POST', `/api/drips/${cancelId}/stop`);
+    assert.equal(stopped.status, 200);
+    assert.equal(stopped.json.drip.status, 'stopped');
+    const cancelDetail = (await h.request('GET', `/api/drips/${cancelId}`)).json;
+    assert.equal(cancelDetail.events[cancelDetail.events.length - 1].label, 'Cancelled');
+    assert.equal((await h.request('DELETE', `/api/drips/${cancelId}`)).status, 200);
+
+    // Validation for startAt.
+    const now = h.clock.now();
+    for (const [startAtValue, re] of [
+      [now - 10_000, /future/i],
+      ['soon', /invalid/i],
+      [now + 366 * 86_400_000, /a year/i],
+    ]) {
+      const bad = await h.request('POST', '/api/drips', {
+        text: 'Hello world.',
+        durationMs: 60_000,
+        target: { type: 'local' },
+        startAt: startAtValue,
+      });
+      assert.equal(bad.status, 400, `startAt ${startAtValue}`);
+      assert.match(bad.json.error, re);
+    }
+  } finally {
+    await h.close();
+  }
+});
+
+test('finish now writes every remaining step with typos and revisions, from running or paused', async () => {
+  const h = await makeServer();
+  try {
+    const created = await h.request('POST', '/api/drips', {
+      title: 'Finish me',
+      text: DRAFT,
+      durationMs: 24 * 60 * 60_000,
+      options: { typos: true, revisionSweep: true },
+      target: { type: 'local' },
+    });
+    assert.equal(created.status, 201);
+    const id = created.json.drip.id;
+    const docId = created.json.drip.targetDocId;
+
+    // Let a few steps land, pause, then finish from the paused state.
+    for (let i = 0; i < 6; i++) await h.tick();
+    assert.equal((await h.request('POST', `/api/drips/${id}/pause`)).status, 200);
+    const finished = await h.request('POST', `/api/drips/${id}/finish`);
+    assert.equal(finished.status, 200);
+    assert.equal(finished.json.drip.status, 'completed');
+    assert.equal(finished.json.drip.wordsDone, finished.json.drip.wordsTotal);
+    assert.equal(finished.json.drip.progress, 1);
+    assert.equal(finished.json.drip.pausedAt, null);
+
+    const detail = (await h.request('GET', `/api/drips/${id}`)).json;
+    const types = detail.events.map((e) => e.type);
+    assert.ok(types.includes('typo'));
+    assert.ok(types.includes('backspace'));
+    assert.ok(types.includes('fix'));
+    assert.ok(types.includes('revise-delete'));
+    assert.ok(types.includes('revise-insert'));
+    assert.equal(types[types.length - 1], 'completed');
+    assert.equal(replay(detail.baseContent, detail.events), DRAFT);
+    assert.equal((await h.request('GET', `/api/docs/${docId}`)).json.doc.content, DRAFT);
+
+    // Finishing a drip from the running state also works; stats update.
+    const second = await h.request('POST', '/api/drips', {
+      text: 'Running drips can finish instantly too.',
+      durationMs: 24 * 60 * 60_000,
+      options: { typos: false, revisionSweep: false },
+      target: { type: 'local' },
+    });
+    const secondId = second.json.drip.id;
+    await h.tick();
+    const done = await h.request('POST', `/api/drips/${secondId}/finish`);
+    assert.equal(done.status, 200);
+    assert.equal(done.json.drip.status, 'completed');
+    assert.equal(
+      (await h.request('GET', `/api/docs/${second.json.drip.targetDocId}`)).json.doc.content,
+      'Running drips can finish instantly too.',
+    );
+    const status = await h.request('GET', '/api/status');
+    assert.equal(status.json.stats.dripsCompleted, 2);
+    assert.equal(status.json.stats.dripsActive, 0);
+    assert.equal(status.json.sample.title.length > 0, true);
+    assert.equal(status.json.runtime.mode, 'node');
+    assert.equal(status.json.dataDir, h.dir);
+  } finally {
+    await h.close();
+  }
+});

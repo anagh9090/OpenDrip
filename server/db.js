@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS drips (
   active_ms INTEGER NOT NULL DEFAULT 0,
   last_tick_at INTEGER NOT NULL,
   started_at INTEGER NOT NULL,
+  start_at INTEGER,
   ends_at INTEGER,
   paused_at INTEGER,
   total_paused_ms INTEGER NOT NULL DEFAULT 0,
@@ -78,7 +79,7 @@ CREATE TABLE IF NOT EXISTS settings (
 
 const DRIP_COLUMNS = new Set([
   'title', 'text', 'prefix', 'target_type', 'target_doc_id', 'target_url', 'doc_title',
-  'status', 'duration_ms', 'active_ms', 'last_tick_at', 'started_at', 'ends_at', 'paused_at',
+  'status', 'duration_ms', 'active_ms', 'last_tick_at', 'started_at', 'start_at', 'ends_at', 'paused_at',
   'total_paused_ms', 'completed_at', 'step_index', 'step_count', 'words_total', 'words_done',
   'chars_total', 'options', 'work_window', 'plan', 'region_start', 'base_content', 'error',
   'created_at', 'updated_at',
@@ -114,6 +115,9 @@ export class Store {
     this.db.exec('PRAGMA foreign_keys = ON;');
     this.db.exec('PRAGMA busy_timeout = 4000;');
     this.db.exec(SCHEMA);
+    // Lightweight migrations for databases created by earlier versions.
+    const columns = new Set(this.db.prepare('PRAGMA table_info(drips)').all().map((c) => c.name));
+    if (!columns.has('start_at')) this.db.exec('ALTER TABLE drips ADD COLUMN start_at INTEGER');
     try {
       fs.chmodSync(this.dbPath, 0o600);
     } catch {
@@ -304,7 +308,7 @@ export class Store {
     };
     return {
       dripsTotal: one('SELECT COUNT(*) FROM drips'),
-      dripsActive: one("SELECT COUNT(*) FROM drips WHERE status IN ('running', 'paused')"),
+      dripsActive: one("SELECT COUNT(*) FROM drips WHERE status IN ('running', 'paused', 'scheduled')"),
       dripsCompleted: one("SELECT COUNT(*) FROM drips WHERE status = 'completed'"),
       wordsDripped: one("SELECT COALESCE(SUM(words_total), 0) FROM drips WHERE status = 'completed'"),
       localDocs: one('SELECT COUNT(*) FROM documents'),

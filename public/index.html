@@ -121,7 +121,7 @@
           <strong>0</strong><span>npm dependencies</span>
         </div>
         <div class="trust-item">
-          <strong>1</strong><span>Node process to run</span>
+          <strong>1</strong><span>file to run — no install needed</span>
         </div>
         <div class="trust-item">
           <strong>MIT</strong><span>license, fork it freely</span>
@@ -261,6 +261,9 @@
           <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Work window with timezones</li>
           <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Durations from 1 minute to 30 days</li>
           <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Unlimited simultaneous drips</li>
+          <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Schedule a start time</li>
+          <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Finish now &amp; re-drip</li>
+          <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Draft autosave, search, shortcuts &amp; notifications</li>
         </ul>
       </div>
     </section>
@@ -304,9 +307,9 @@
           <div class="selfhost-copy">
             <p class="eyebrow eyebrow-light">Self-hosted by design</p>
             <h2>Your machine. Your drafts.<br>Your drip.</h2>
-            <p>OpenDrip is a single Node.js process with zero npm dependencies and one SQLite file. No cloud account, no subscription, no word cap — clone it, run it, own it.</p>
+            <p>OpenDrip is a single Node.js process — or a single executable with nothing to install — with zero npm dependencies and one SQLite file. No cloud account, no subscription, no word cap: download it, run it, own it.</p>
             <ul class="selfhost-list">
-              <li><span class="selfhost-check" aria-hidden="true">✓</span><div><strong>Zero dependencies.</strong> Uses Node's built-in SQLite, HTTP server and fetch. <code>npm install</code> is not even needed.</div></li>
+              <li><span class="selfhost-check" aria-hidden="true">✓</span><div><strong>Zero dependencies.</strong> Uses Node's built-in SQLite, HTTP server and fetch. Run the source with <code>npm start</code>, or download the single-file executable for Linux, macOS or Windows — built by GitHub Actions.</div></li>
               <li><span class="selfhost-check" aria-hidden="true">✓</span><div><strong>Google Docs is optional.</strong> Local documents work out of the box. Add OAuth credentials in <code>.env</code> when you want Google Docs.</div></li>
               <li><span class="selfhost-check" aria-hidden="true">✓</span><div><strong>MIT licensed.</strong> Read it, audit it, fork it, ship it.</div></li>
             </ul>
@@ -328,6 +331,18 @@ npm start
 <span class="c-prompt">$</span> cd OpenDrip
 <span class="c-prompt">$</span> npm start
 <span class="c-ok">✓</span> OpenDrip is dripping on <span class="c-accent">http://localhost:8787</span></code></pre>
+            </div>
+            <div class="code-card">
+              <div class="code-card-head">
+                <span class="code-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="code-title">single executable — no install</span>
+                <button class="code-copy" type="button" data-copy="./opendrip
+# or on Windows: opendrip.exe" aria-label="Copy executable command">Copy</button>
+              </div>
+              <pre><code><span class="c-comment"># Download the file for your OS from GitHub Releases</span>
+<span class="c-prompt">$</span> chmod +x opendrip &amp;&amp; ./opendrip
+<span class="c-ok">✓</span> Opens the dashboard in your browser — no Node.js needed
+<span class="c-comment"># First time? Run: ./opendrip guide</span></code></pre>
             </div>
             <div class="code-card code-card-alt">
               <div class="code-card-head">
@@ -380,8 +395,12 @@ npm start
             <div class="faq-answer"><p>No. OpenDrip has no AI features and never edits, paraphrases or “humanizes” your writing. It types exactly the draft you paste — it only controls when each word appears.</p></div>
           </details>
           <details class="faq-item">
+            <summary>How do I run the single-file executable? <span class="faq-icon" aria-hidden="true"></span></summary>
+            <div class="faq-answer"><p>Download the executable for your platform from the GitHub Releases page (Linux x64, macOS Apple Silicon or Intel, Windows x64) and run it — no Node.js install, no <code>npm install</code>. On macOS/Linux make it executable first (<code>chmod +x opendrip</code>). It starts the server, opens the dashboard in your browser, and prints a short what/when/how guide the first time. <code>./opendrip guide</code> explains everything, <code>./opendrip demo</code> creates a sample drip, and <code>./opendrip doctor</code> checks your setup.</p></div>
+          </details>
+          <details class="faq-item">
             <summary>Where is my data stored? <span class="faq-icon" aria-hidden="true"></span></summary>
-            <div class="faq-answer"><p>Everything lives in a single SQLite file inside the <code>data/</code> folder on the machine running OpenDrip: drafts, drips, local documents and (if you connect Google) your OAuth tokens. The only outbound traffic is to the Google Docs API when you use Google Docs.</p></div>
+            <div class="faq-answer"><p>Everything lives in a single SQLite file: drafts, drips, local documents and (if you connect Google) your OAuth tokens. Running from source, it sits in the <code>data/</code> folder. Running the single-file executable, it lives in your OS user-data folder (for example <code>~/.local/share/opendrip</code> on Linux or <code>%APPDATA%\OpenDrip</code> on Windows) unless you pass <code>--data-dir</code> or set <code>OPENDRIP_DATA_DIR</code>. The only outbound traffic is to the Google Docs API when you use Google Docs.</p></div>
           </details>
           <details class="faq-item">
             <summary>Is this okay to use for schoolwork? <span class="faq-icon" aria-hidden="true"></span></summary>

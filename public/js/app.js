@@ -17,6 +17,7 @@ import {
   fmtDateShort,
   fmtRelative,
   fmtPace,
+  fmtStartAt,
   dripTiming,
   statusLabel,
   statusClass,
@@ -46,6 +47,9 @@ const VIEW_IDS = {
 };
 const MIN_DURATION_MS = 60_000;
 const MAX_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
+const AUTOSAVE_KEY = 'opendrip.composer.v1';
+const NOTIFY_KEY = 'opendrip.notify';
+const ACTIVE_STATUSES = ['running', 'paused', 'scheduled'];
 
 const state = {
   status: null,
@@ -58,6 +62,8 @@ const state = {
   dripsLoadedAt: 0,
   dripsFetching: false,
   dripsFilter: 'all',
+  dripsSearch: '',
+  notified: new Set(),
   docs: [],
   docsSignature: null,
   docsLoadedAt: 0,
@@ -75,6 +81,30 @@ const state = {
     googleError: null,
     googleChecking: false,
     submitting: false,
+  },
+};
+
+const storage = {
+  get(key) {
+    try {
+      return window.localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  set(key, value) {
+    try {
+      window.localStorage.setItem(key, value);
+    } catch {
+      /* storage unavailable (private mode, quota) — features degrade quietly */
+    }
+  },
+  remove(key) {
+    try {
+      window.localStorage.removeItem(key);
+    } catch {
+      /* ignore */
+    }
   },
 };
 
@@ -171,19 +201,54 @@ function renderTopStatus() {
 
 function updateTabBadge() {
   const badge = $('#tab-badge');
-  if (!badge) return;
-  const n = state.drips.filter((d) => d.status === 'running' || d.status === 'paused').length;
-  badge.hidden = n === 0;
-  badge.textContent = String(n);
+  const n = state.drips.filter((d) => ACTIVE_STATUSES.includes(d.status)).length;
+  if (badge) {
+    badge.hidden = n === 0;
+    badge.textContent = String(n);
+  }
+  document.title = n ? `(${n}) OpenDrip — Dashboard` : 'OpenDrip — Dashboard';
+}
+
+/* ---------------------------- browser notifications ---------------------- */
+
+function notificationsEnabled() {
+  return storage.get(NOTIFY_KEY) === '1';
+}
+
+function notifyTransition(prev, next) {
+  if (!prev || !next || prev.status === next.status) return;
+  if (!ACTIVE_STATUSES.includes(prev.status)) return;
+  if (next.status !== 'completed' && next.status !== 'error') return;
+  if (!notificationsEnabled()) return;
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+  const key = `${next.id}:${next.status}:${next.completedAt || ''}`;
+  if (state.notified.has(key)) return;
+  state.notified.add(key);
+  try {
+    const title = next.status === 'completed' ? `Drip finished: ${next.title}` : `Drip stopped with an error: ${next.title}`;
+    const body = next.status === 'completed'
+      ? `“${next.docTitle}” now contains your full draft.`
+      : next.error || 'Open the drip and press Resume to continue.';
+    const n = new Notification(title, { body, tag: key, icon: '/favicon.svg' });
+    n.onclick = () => {
+      window.focus();
+      navigate(`#drip/${encodeURIComponent(next.id)}`);
+      n.close();
+    };
+  } catch {
+    /* notifications are best-effort */
+  }
 }
 
 function upsertDrip(drip) {
   if (!drip?.id) return;
+  const prev = state.dripMap.get(drip.id);
   state.dripMap.set(drip.id, drip);
   const idx = state.drips.findIndex((d) => d.id === drip.id);
   if (idx >= 0) state.drips[idx] = drip;
   else state.drips.unshift(drip);
   updateTabBadge();
+  notifyTransition(prev, drip);
 }
 
 function removeDrip(id) {
@@ -198,10 +263,12 @@ async function refreshDrips() {
   try {
     const data = await api('/api/drips');
     applyClock(data.serverNow);
+    const prevMap = state.dripMap;
     state.drips = data.drips || [];
     state.dripsLoadedAt = Date.now();
     state.dripMap = new Map(state.drips.map((d) => [d.id, d]));
     updateTabBadge();
+    for (const d of state.drips) notifyTransition(prevMap.get(d.id), d);
     if (state.route.name === 'drips') renderDripsList();
   } catch {
     /* transient network errors are ignored; the next tick retries */
@@ -292,6 +359,77 @@ function currentWorkWindow() {
   const end = $('#ww-end').value || '23:00';
   const tz = $('#ww-tz').value || 'UTC';
   return { enabled: true, start, end, tz };
+}
+
+function toLocalInputValue(ts) {
+  const d = new Date(ts);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function defaultScheduleValue() {
+  const d = new Date(serverNow() + 60 * 60_000);
+  d.setSeconds(0, 0);
+  const step = 5 * 60_000;
+  d.setTime(Math.ceil(d.getTime() / step) * step);
+  return toLocalInputValue(d.getTime());
+}
+
+function scheduledStartMs() {
+  if (!$('#schedule-enabled').checked) return null;
+  const raw = $('#schedule-at').value;
+  if (!raw) return NaN;
+  const ts = new Date(raw).getTime();
+  return Number.isFinite(ts) ? ts : NaN;
+}
+
+let saveDraftTimer = null;
+
+function saveDraftNow() {
+  const text = $('#draft-input').value;
+  const title = $('#title-input').value;
+  const savedEl = $('#draft-saved');
+  if (!text && !title) {
+    storage.remove(AUTOSAVE_KEY);
+    if (savedEl) savedEl.textContent = '';
+    return;
+  }
+  storage.set(AUTOSAVE_KEY, JSON.stringify({ text, title, savedAt: Date.now() }));
+  if (savedEl) savedEl.textContent = 'Saved in this browser';
+}
+
+function saveDraftSoon() {
+  clearTimeout(saveDraftTimer);
+  saveDraftTimer = setTimeout(saveDraftNow, 300);
+}
+
+function loadSavedDraft() {
+  const raw = storage.get(AUTOSAVE_KEY);
+  if (!raw) return null;
+  try {
+    const data = JSON.parse(raw);
+    return data && (data.text || data.title) ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+function clearSavedDraft() {
+  clearTimeout(saveDraftTimer);
+  storage.remove(AUTOSAVE_KEY);
+  const savedEl = $('#draft-saved');
+  if (savedEl) savedEl.textContent = '';
+  const restore = $('#draft-restore');
+  if (restore) restore.hidden = true;
+}
+
+function updateStartButtonLabel() {
+  const busy = state.composer.submitting;
+  const scheduled = $('#schedule-enabled').checked;
+  const textEl = $('#start-btn-text');
+  if (!textEl) return;
+  if (busy) textEl.textContent = scheduled ? 'Scheduling drip…' : 'Starting drip…';
+  else textEl.textContent = scheduled ? 'Schedule drip' : 'Start dripping';
 }
 
 function renderDurationPresets() {
@@ -419,6 +557,8 @@ function updateComposerPreview() {
   const words = countWords(text);
   const dur = composerDurationMs();
   const ww = currentWorkWindow();
+  const sched = scheduledStartMs();
+  const schedValid = Number.isFinite(sched) && sched > 0;
 
   $('#draft-words').textContent = plural(words, 'word', 'words');
   $('#draft-chars').textContent = `${fmtInt(text.length)} ${text.length === 1 ? 'character' : 'characters'}`;
@@ -443,11 +583,13 @@ function updateComposerPreview() {
   let endText = '—';
   let endTitle = '';
   if (durValid) {
-    const end = estimateEnd(serverNow(), dur, ww);
+    const startTs = schedValid ? sched : serverNow();
+    const end = estimateEnd(startTs, dur, ww);
     endText = fmtEndTime(end);
     endTitle = ww
       ? `Work window: ${ww.start}–${ww.end} (${ww.tz}) — only those hours count.`
       : 'No work window — the drip runs around the clock.';
+    if (schedValid) endTitle = `Scheduled start: ${fmtStartAt(sched)}. ${endTitle}`;
   }
   const endsEl = $('#stat-ends');
   endsEl.textContent = endText;
@@ -459,6 +601,16 @@ function updateComposerPreview() {
   if (words && durValid) note = `${plural(words, 'word', 'words')} · ${fmtPace(words, dur)}`;
   else if (words) note = 'Choose a duration';
   $('#duration-note').textContent = note;
+
+  const hintEl = $('#schedule-hint');
+  if (hintEl) {
+    if ($('#schedule-enabled').checked && schedValid && durValid) {
+      hintEl.textContent = `Starts ${fmtStartAt(sched)} · estimated finish ${fmtEndTime(estimateEnd(sched, dur, ww))} (local time).`;
+    } else {
+      hintEl.textContent = "Uses your computer's local time. You can start it early from the drip page.";
+    }
+  }
+  updateStartButtonLabel();
 }
 
 function showComposerError(message) {
@@ -477,7 +629,7 @@ function setStartBusy(busy) {
   const btn = $('#start-btn');
   btn.disabled = busy;
   btn.classList.toggle('is-disabled', busy);
-  $('#start-btn-text').textContent = busy ? 'Starting drip…' : 'Start dripping';
+  updateStartButtonLabel();
   const iconEl = btn.querySelector('svg');
   if (iconEl) iconEl.style.display = busy ? 'none' : '';
 }
@@ -494,7 +646,7 @@ function collectComposerPayload() {
   else if (c.target === 'google-new') target = { type: 'google', mode: 'new' };
   else if (c.target === 'google-existing') target = { type: 'google', mode: 'existing', docId: c.googleUrl.trim() };
   else target = { type: 'local' };
-  return {
+  const payload = {
     title: $('#title-input').value.trim(),
     text: $('#draft-input').value,
     durationMs: composerDurationMs(),
@@ -502,6 +654,9 @@ function collectComposerPayload() {
     workWindow: currentWorkWindow(),
     target,
   };
+  const startAt = scheduledStartMs();
+  if (startAt != null && Number.isFinite(startAt)) payload.startAt = startAt;
+  return payload;
 }
 
 function validateComposer(payload) {
@@ -517,6 +672,12 @@ function validateComposer(payload) {
     if (payload.workWindow.start === payload.workWindow.end) {
       return { message: 'Work window start and end must be different times.', focus: '#ww-start' };
     }
+  }
+  if ($('#schedule-enabled').checked) {
+    const startAt = scheduledStartMs();
+    if (!Number.isFinite(startAt)) return { message: 'Pick a date and time to start the drip.', focus: '#schedule-at' };
+    if (startAt < serverNow() + 5000) return { message: 'Scheduled start time must be in the future.', focus: '#schedule-at' };
+    if (startAt > serverNow() + 365 * 24 * 60 * 60_000) return { message: 'Scheduled start time can be at most a year ahead.', focus: '#schedule-at' };
   }
   return null;
 }
@@ -544,9 +705,12 @@ async function onComposerSubmit(event) {
     c.googleUrl = '';
     c.googleResolved = null;
     c.googleError = null;
+    $('#schedule-enabled').checked = false;
+    $('#schedule-fields').hidden = true;
+    clearSavedDraft();
     updateComposerPreview();
     if (c.target === 'google-existing') renderTargetExtra();
-    toast('Drip started — it’s writing now.', 'success');
+    toast(drip.status === 'scheduled' ? 'Drip scheduled — it will start automatically.' : 'Drip started — it’s writing now.', 'success');
     navigate(`#drip/${encodeURIComponent(drip.id)}`);
   } catch (err) {
     showComposerError(err.message);
@@ -554,6 +718,114 @@ async function onComposerSubmit(event) {
   } finally {
     c.submitting = false;
     setStartBusy(false);
+  }
+}
+
+function prefillComposer({ title, text, durationMs, options, workWindow, target }) {
+  const c = state.composer;
+  $('#draft-input').value = text || '';
+  $('#title-input').value = title || '';
+  $('#opt-word').checked = Boolean(options?.wordByWord);
+  $('#opt-typos').checked = Boolean(options?.typos);
+  $('#opt-revise').checked = Boolean(options?.revisionSweep);
+  const wwOn = Boolean(workWindow?.enabled);
+  $('#ww-enabled').checked = wwOn;
+  $('#ww-fields').hidden = !wwOn;
+  if (wwOn) {
+    if (workWindow.start) $('#ww-start').value = workWindow.start;
+    if (workWindow.end) $('#ww-end').value = workWindow.end;
+    if (workWindow.tz) {
+      const sel = $('#ww-tz');
+      if (Array.from(sel.options).some((o) => o.value === workWindow.tz)) sel.value = workWindow.tz;
+      else {
+        sel.add(new Option(workWindow.tz, workWindow.tz));
+        sel.value = workWindow.tz;
+      }
+    }
+  }
+  const presets = state.status?.presets || [];
+  const dur = Number(durationMs) || 60 * 60_000;
+  const match = presets.find((p) => p.ms === dur);
+  if (match) {
+    c.custom = false;
+    c.presetMs = match.ms;
+  } else {
+    c.custom = true;
+    const unit = dur % 86_400_000 === 0 ? 'days' : dur % 3_600_000 === 0 ? 'hours' : 'minutes';
+    const div = unit === 'days' ? 86_400_000 : unit === 'hours' ? 3_600_000 : 60_000;
+    c.customUnit = unit;
+    c.customValue = Math.max(1, Math.round(dur / div));
+    $('#custom-unit').value = unit;
+    $('#custom-value').value = String(c.customValue);
+  }
+  c.target = target || 'local-new';
+  if (c.target.startsWith('google') && !googleReady()) c.target = 'local-new';
+  c.localDocId = '';
+  c.googleUrl = '';
+  c.googleResolved = null;
+  c.googleError = null;
+  $('#schedule-enabled').checked = false;
+  $('#schedule-fields').hidden = true;
+  showComposerError('');
+  renderDurationPresets();
+  renderComposerTargets();
+  renderTargetExtra();
+  updateComposerPreview();
+  saveDraftNow();
+  const restore = $('#draft-restore');
+  if (restore) restore.hidden = true;
+}
+
+function loadSampleDraft() {
+  const sample = state.status?.sample;
+  if (!sample?.text) {
+    toast('Sample draft is not available yet — try again in a moment.', 'error');
+    return;
+  }
+  const c = state.composer;
+  $('#draft-input').value = sample.text;
+  if (!$('#title-input').value.trim()) $('#title-input').value = sample.title || '';
+  c.target = 'local-new';
+  renderComposerTargets();
+  renderTargetExtra();
+  showComposerError('');
+  updateComposerPreview();
+  saveDraftNow();
+  const restore = $('#draft-restore');
+  if (restore) restore.hidden = true;
+  toast('Sample draft loaded — pick a duration and press Start dripping.', 'success');
+  $('#draft-input').focus();
+}
+
+async function importDraftFile(file) {
+  if (!file) return;
+  const okExt = /\.(txt|md|markdown)$/i.test(file.name) || /^text\/(plain|markdown)$/.test(file.type);
+  if (!okExt) {
+    toast('Please choose a .txt or .md file.', 'error');
+    return;
+  }
+  if (file.size > 1024 * 1024) {
+    toast('That file is larger than 1 MB — paste the text instead.', 'error');
+    return;
+  }
+  try {
+    const raw = await file.text();
+    const text = raw.replace(/\r\n?/g, '\n').trim();
+    if (!text) {
+      toast('That file is empty.', 'error');
+      return;
+    }
+    $('#draft-input').value = text;
+    const titleInput = $('#title-input');
+    if (!titleInput.value.trim()) titleInput.value = file.name.replace(/\.[^.]+$/, '').slice(0, 120);
+    showComposerError('');
+    updateComposerPreview();
+    saveDraftNow();
+    const restore = $('#draft-restore');
+    if (restore) restore.hidden = true;
+    toast(`Imported ${file.name}.`, 'success');
+  } catch {
+    toast('Could not read that file.', 'error');
   }
 }
 
@@ -570,6 +842,7 @@ function populateTimezoneSelect() {
 }
 
 function enterComposer() {
+  if (!$('#schedule-at').value) $('#schedule-at').value = defaultScheduleValue();
   loadDocs()
     .then(() => {
       if (state.route.name === 'composer' && state.composer.target === 'local-existing') renderTargetExtra();
@@ -589,13 +862,62 @@ function bindComposer() {
   draft.addEventListener('input', () => {
     showComposerError('');
     updateComposerPreview();
+    saveDraftSoon();
   });
   $('#draft-clear').addEventListener('click', () => {
     draft.value = '';
     draft.focus();
+    clearSavedDraft();
+    saveDraftNow();
     updateComposerPreview();
   });
-  $('#title-input').addEventListener('input', updateComposerPreview);
+  $('#title-input').addEventListener('input', () => {
+    updateComposerPreview();
+    saveDraftSoon();
+  });
+  $('#draft-sample').addEventListener('click', loadSampleDraft);
+  $('#draft-import').addEventListener('click', () => $('#draft-file').click());
+  $('#draft-file').addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    importDraftFile(file);
+  });
+  $('#draft-discard').addEventListener('click', () => {
+    draft.value = '';
+    $('#title-input').value = '';
+    clearSavedDraft();
+    updateComposerPreview();
+    draft.focus();
+  });
+  const dropZone = $('.composer-card');
+  for (const evName of ['dragenter', 'dragover']) {
+    dropZone.addEventListener(evName, (e) => {
+      if (!e.dataTransfer?.types?.includes('Files')) return;
+      e.preventDefault();
+      draft.classList.add('is-dragover');
+    });
+  }
+  dropZone.addEventListener('dragleave', (e) => {
+    if (!dropZone.contains(e.relatedTarget)) draft.classList.remove('is-dragover');
+  });
+  dropZone.addEventListener('drop', (e) => {
+    if (!e.dataTransfer?.files?.length) return;
+    e.preventDefault();
+    draft.classList.remove('is-dragover');
+    importDraftFile(e.dataTransfer.files[0]);
+  });
+
+  $('#schedule-enabled').addEventListener('change', (e) => {
+    $('#schedule-fields').hidden = !e.target.checked;
+    if (e.target.checked && !$('#schedule-at').value) $('#schedule-at').value = defaultScheduleValue();
+    showComposerError('');
+    updateComposerPreview();
+  });
+  $('#schedule-at').addEventListener('input', () => {
+    showComposerError('');
+    updateComposerPreview();
+  });
+  $('#schedule-at').addEventListener('change', updateComposerPreview);
 
   $('#duration-presets').addEventListener('click', (e) => {
     const btn = e.target.closest('button');
@@ -672,10 +994,21 @@ function bindComposer() {
 /* ================================== DRIPS ================================= */
 
 function filterDrips(drips, filter) {
-  if (filter === 'active') return drips.filter((d) => d.status === 'running' || d.status === 'paused');
+  if (filter === 'active') return drips.filter((d) => ACTIVE_STATUSES.includes(d.status));
   if (filter === 'completed') return drips.filter((d) => d.status === 'completed');
   if (filter === 'stopped') return drips.filter((d) => d.status === 'stopped' || d.status === 'error');
   return drips;
+}
+
+function visibleDrips() {
+  const query = state.dripsSearch.trim().toLowerCase();
+  const byStatus = filterDrips(state.drips, state.dripsFilter);
+  if (!query) return byStatus;
+  const terms = query.split(/\s+/).filter(Boolean);
+  return byStatus.filter((d) => {
+    const hay = `${d.title || ''} ${d.docTitle || ''} ${d.id || ''}`.toLowerCase();
+    return terms.every((t) => hay.includes(t));
+  });
 }
 
 function dripActionsHtml(d) {
@@ -687,6 +1020,9 @@ function dripActionsHtml(d) {
   } else if (d.status === 'paused' || d.status === 'error') {
     parts.push(`<button class="btn btn-primary btn-sm" type="button" data-action="resume" data-id="${id}">${icon('play')} Resume</button>`);
     parts.push(`<button class="btn btn-ghost btn-sm" type="button" data-action="stop" data-id="${id}">${icon('stop')} Stop</button>`);
+  } else if (d.status === 'scheduled') {
+    parts.push(`<button class="btn btn-primary btn-sm" type="button" data-action="start-now" data-id="${id}">${icon('play')} Start now</button>`);
+    parts.push(`<button class="btn btn-ghost btn-sm" type="button" data-action="stop" data-id="${id}">${icon('x')} Cancel</button>`);
   } else {
     parts.push(`<button class="btn btn-danger-ghost btn-sm" type="button" data-action="delete" data-id="${id}">${icon('trash')} Delete</button>`);
   }
@@ -699,7 +1035,7 @@ function dripCardHtml(d) {
       <div class="drip-top">
         ${statusPill(d)}
         ${targetBadge(d)}
-        <span class="drip-when">started ${esc(fmtRelative(d.createdAt, serverNow()))}</span>
+        <span class="drip-when">${d.status === 'scheduled' && d.startAt ? `starts ${esc(fmtStartAt(d.startAt))}` : `started ${esc(fmtRelative(d.createdAt, serverNow()))}`}</span>
       </div>
       <h3 class="drip-title"><a href="#drip/${encodeURIComponent(d.id)}">${esc(d.title)}</a></h3>
       <p class="drip-sub">
@@ -751,10 +1087,11 @@ function renderDripFilters() {
 function renderDripsList() {
   renderDripFilters();
   const list = $('#drips-list');
-  const filtered = filterDrips(state.drips, state.dripsFilter);
+  const filtered = visibleDrips();
+  const query = state.dripsSearch.trim();
   const sig =
-    filtered.map((d) => `${d.id}:${d.status}:${d.waiting ? 1 : 0}:${d.title}:${d.docTitle}:${d.targetType}:${d.targetUrl || ''}:${d.wordsTotal}:${d.durationMs}`).join('|') +
-    `#${state.dripsFilter}#${state.drips.length}`;
+    filtered.map((d) => `${d.id}:${d.status}:${d.waiting ? 1 : 0}:${d.title}:${d.docTitle}:${d.targetType}:${d.targetUrl || ''}:${d.wordsTotal}:${d.durationMs}:${d.startAt || ''}`).join('|') +
+    `#${state.dripsFilter}#${query}#${state.drips.length}`;
   if (sig !== state.dripsSignature) {
     state.dripsSignature = sig;
     if (!filtered.length) {
@@ -764,6 +1101,13 @@ function renderDripsList() {
           <strong>No drips yet</strong>
           <p>Paste a draft in the composer and OpenDrip will type it in — a word at a time or in natural bursts.</p>
           <a class="btn btn-primary" href="#composer" style="margin-top:8px">${icon('plus')} Start your first drip</a>
+        </div>`;
+      } else if (query) {
+        list.innerHTML = `<div class="card empty-state">
+          ${icon('search')}
+          <strong>No drips match “${esc(query)}”</strong>
+          <p>Try a different word, or clear the search to see all drips again.</p>
+          <button class="btn btn-ghost btn-sm" type="button" data-clear-search style="margin-top:6px">Clear search</button>
         </div>`;
       } else {
         list.innerHTML = `<div class="card empty-state">
@@ -781,6 +1125,8 @@ function renderDripsList() {
 
 async function enterDrips() {
   state.dripsSignature = '';
+  const searchEl = $('#drip-search');
+  if (searchEl && searchEl.value !== state.dripsSearch) searchEl.value = state.dripsSearch;
   if (!state.drips.length && state.dripsLoadedAt === 0) {
     $('#drips-list').innerHTML = `<div class="detail-loading"><span class="spinner"></span>Loading drips…</div>`;
   } else {
@@ -795,11 +1141,22 @@ async function dripAction(action, id, btn) {
   if (btn) btn.disabled = true;
   try {
     if (action === 'stop') {
+      const scheduled = d.status === 'scheduled';
       const ok = await confirmDialog({
-        title: 'Stop this drip?',
-        message: 'Whatever text has landed so far stays in the document. A stopped drip cannot be resumed.',
-        confirmLabel: 'Stop drip',
+        title: scheduled ? 'Cancel this scheduled drip?' : 'Stop this drip?',
+        message: scheduled
+          ? 'It will not start automatically. Nothing has been written to the document yet.'
+          : 'Whatever text has landed so far stays in the document. A stopped drip cannot be resumed.',
+        confirmLabel: scheduled ? 'Cancel drip' : 'Stop drip',
         danger: true,
+      });
+      if (!ok) return null;
+    }
+    if (action === 'finish') {
+      const ok = await confirmDialog({
+        title: 'Finish this drip now?',
+        message: 'All remaining text will be written immediately. The final document is exactly your draft.',
+        confirmLabel: 'Finish now',
       });
       if (!ok) return null;
     }
@@ -824,7 +1181,13 @@ async function dripAction(action, id, btn) {
     const data = await api(`/api/drips/${encodeURIComponent(id)}/${action}`, { method: 'POST' });
     upsertDrip(data.drip);
     state.dripsSignature = '';
-    toast(action === 'pause' ? 'Drip paused.' : action === 'resume' ? 'Drip resumed.' : 'Drip stopped.');
+    let msg = 'Drip stopped.';
+    if (action === 'pause') msg = 'Drip paused.';
+    else if (action === 'resume') msg = 'Drip resumed.';
+    else if (action === 'start-now') msg = 'Drip started.';
+    else if (action === 'finish') msg = 'Drip finished — the document now holds your full draft.';
+    else if (action === 'stop' && d.status === 'scheduled') msg = 'Scheduled drip cancelled.';
+    toast(msg);
     if (state.route.name === 'drips') renderDripsList();
     return data.drip;
   } catch (err) {
@@ -842,7 +1205,21 @@ function bindDrips() {
     state.dripsFilter = btn.dataset.filter;
     renderDripsList();
   });
+  $('#drip-search').addEventListener('input', (e) => {
+    state.dripsSearch = e.target.value;
+    renderDripsList();
+  });
   $('#drips-list').addEventListener('click', (e) => {
+    if (e.target.closest('[data-clear-search]')) {
+      state.dripsSearch = '';
+      const searchEl = $('#drip-search');
+      if (searchEl) {
+        searchEl.value = '';
+        searchEl.focus();
+      }
+      renderDripsList();
+      return;
+    }
     const btn = e.target.closest('[data-action]');
     if (!btn) return;
     dripAction(btn.dataset.action, btn.dataset.id, btn);
@@ -873,7 +1250,7 @@ function scheduleDetailPoll(delayMs) {
   if (!d) return;
   if (d.pollTimer) clearTimeout(d.pollTimer);
   const status = d.drip?.status;
-  let delay = status === 'running' ? 850 : status === 'paused' || status === 'error' ? 2500 : null;
+  let delay = status === 'running' ? 850 : status === 'paused' || status === 'error' || status === 'scheduled' ? 2500 : null;
   if (delay == null) return;
   if (document.hidden) delay = 5000;
   if (delayMs != null) delay = delayMs;
@@ -920,6 +1297,7 @@ async function enterDetail(id) {
     id,
     drip: null,
     baseContent: '',
+    text: '',
     events: [],
     timeline: [],
     liveContent: '',
@@ -989,6 +1367,7 @@ async function fetchDetail(initial) {
     applyClock(data.serverNow);
     d.drip = data.drip;
     d.baseContent = data.baseContent || '';
+    d.text = data.text || '';
     d.events = [];
     d.cursor = 0;
     d.liveContent = d.baseContent;
@@ -1031,7 +1410,7 @@ function detailHeaderHtml(drip) {
       <span>→ ${docLink}</span><span class="sep">·</span>
       <span>${esc(fmtDuration(drip.durationMs))} drip</span><span class="sep">·</span>
       <span>${esc(fmtOptionsSummary(drip.options))}</span><span class="sep">·</span>
-      <span>started ${esc(fmtDateTime(drip.createdAt))}</span>
+      <span>${drip.status === 'scheduled' ? `starts ${esc(fmtDateTime(drip.startAt || drip.startedAt))}` : `started ${esc(fmtDateTime(drip.startedAt || drip.createdAt))}`}</span>
     </p>`;
 }
 
@@ -1043,10 +1422,17 @@ function detailActionsHtml(drip) {
   const parts = [];
   if (drip.status === 'running') {
     parts.push(`<button class="btn btn-ghost btn-sm" type="button" data-daction="pause">${icon('pause')} Pause</button>`);
+    parts.push(`<button class="btn btn-ghost btn-sm" type="button" data-daction="finish">${icon('check')} Finish now</button>`);
     parts.push(`<button class="btn btn-ghost btn-sm" type="button" data-daction="stop">${icon('stop')} Stop</button>`);
   } else if (drip.status === 'paused' || drip.status === 'error') {
     parts.push(`<button class="btn btn-primary btn-sm" type="button" data-daction="resume">${icon('play')} Resume</button>`);
+    if (drip.status === 'paused') {
+      parts.push(`<button class="btn btn-ghost btn-sm" type="button" data-daction="finish">${icon('check')} Finish now</button>`);
+    }
     parts.push(`<button class="btn btn-ghost btn-sm" type="button" data-daction="stop">${icon('stop')} Stop</button>`);
+  } else if (drip.status === 'scheduled') {
+    parts.push(`<button class="btn btn-primary btn-sm" type="button" data-daction="start-now">${icon('play')} Start now</button>`);
+    parts.push(`<button class="btn btn-ghost btn-sm" type="button" data-daction="stop">${icon('x')} Cancel</button>`);
   } else {
     parts.push(`<button class="btn btn-danger-ghost btn-sm" type="button" data-daction="delete">${icon('trash')} Delete</button>`);
   }
@@ -1056,12 +1442,18 @@ function detailActionsHtml(drip) {
   if (drip.targetType === 'google' && drip.targetUrl) {
     parts.push(`<a class="btn btn-ghost btn-sm" href="${esc(drip.targetUrl)}" target="_blank" rel="noopener">${icon('external')} Open in Google Docs</a>`);
   }
+  parts.push(`<button class="btn btn-ghost btn-sm" type="button" data-daction="redrip" title="Load this draft and its settings into the composer">${icon('refresh')} Re-drip</button>`);
+  parts.push(`<button class="btn btn-ghost btn-sm" type="button" data-daction="copy-draft" title="Copy the original draft to your clipboard">${icon('copy')} Copy draft</button>`);
+  parts.push(`<button class="btn btn-ghost btn-sm" type="button" data-daction="export-draft" title="Download the original draft as a .txt file">${icon('download')} Export .txt</button>`);
   return parts.join('');
 }
 
 function detailBannersHtml(d) {
   const drip = d.drip;
   const out = [];
+  if (drip.status === 'scheduled') {
+    out.push(`<div class="notice notice-info">${icon('clock')}<div><strong>Scheduled for ${esc(fmtDateTime(drip.startAt || drip.startedAt))}.</strong> Writing will begin automatically — or press <strong>Start now</strong> to begin immediately, or <strong>Cancel</strong> to stop it.</div></div>`);
+  }
   if (drip.status === 'error') {
     out.push(`<div class="notice notice-danger">${icon('alert')}<div><strong>Stopped with an error.</strong> ${esc(drip.error || 'Unknown error')} — press <strong>Resume</strong> to pick up right where it left off.</div></div>`);
   }
@@ -1103,6 +1495,10 @@ function detailStatsHtml(drip) {
     t4Label = 'On hold';
     t4Main = fmtDuration(Math.max(0, drip.durationMs - drip.activeMs));
     t4Sub = 'remaining when resumed';
+  } else if (drip.status === 'scheduled') {
+    t4Label = 'Starts';
+    t4Main = drip.startAt ? fmtClock(drip.startAt) : '—';
+    t4Sub = drip.startAt ? fmtDateShort(drip.startAt) : 'scheduled';
   } else if (drip.waiting) {
     t4Label = 'Resumes';
     t4Main = fmtClock(drip.nextWindowAt);
@@ -1137,17 +1533,23 @@ function detailMetaHtml(drip) {
   } else if (drip.status === 'paused') {
     endLabel = 'Est. finish';
     endValue = 'On hold';
+  } else if (drip.status === 'scheduled') {
+    endLabel = 'Est. finish';
+    endValue = drip.endsAt ? fmtDateTime(drip.endsAt) : '—';
   } else if (drip.waiting && drip.nextWindowAt) {
     endLabel = 'Resumes';
     endValue = fmtDateTime(drip.nextWindowAt);
   }
+  const startRow = drip.status === 'scheduled'
+    ? ['Starts', esc(fmtDateTime(drip.startAt || drip.startedAt))]
+    : ['Started', esc(fmtDateTime(drip.startedAt))];
   const rows = [
     ['Document', esc(drip.docTitle)],
     ['Target', target],
     ['Duration', `${esc(fmtDuration(drip.durationMs))} active`],
     ['Rhythm', esc(fmtOptionsSummary(drip.options))],
     ['Work window', esc(fmtWorkWindow(drip.workWindow))],
-    ['Started', esc(fmtDateTime(drip.startedAt))],
+    startRow,
     [endLabel, esc(endValue)],
   ];
   return `<span class="label">Details</span>
@@ -1281,7 +1683,10 @@ function renderTimeline(d) {
 
   if (!entries.length) {
     const waiting = drip.status === 'running';
-    tl.innerHTML = `<li class="timeline-empty">${waiting ? '<span class="spinner"></span><span>Waiting for the first words to land…</span>' : '<span>Nothing has landed yet.</span>'}</li>`;
+    let empty = '<span>Nothing has landed yet.</span>';
+    if (waiting) empty = '<span class="spinner"></span><span>Waiting for the first words to land…</span>';
+    else if (drip.status === 'scheduled') empty = `<span>Scheduled for ${esc(fmtDateTime(drip.startAt || drip.startedAt))} — nothing has landed yet.</span>`;
+    tl.innerHTML = `<li class="timeline-empty">${empty}</li>`;
     return;
   }
 
@@ -1333,6 +1738,8 @@ function updateTimelapseUi(d) {
     sub = `${drip.targetType === 'google' ? 'Google Docs' : 'Local document'} · Stopped with an error`;
   } else if (drip.status === 'paused') {
     sub = `${drip.targetType === 'google' ? 'Google Docs' : 'Local document'} · Paused`;
+  } else if (drip.status === 'scheduled') {
+    sub = `${drip.targetType === 'google' ? 'Google Docs' : 'Local document'} · Scheduled`;
   } else {
     sub = `${drip.targetType === 'google' ? 'Google Docs' : 'Local document'} · Live preview`;
   }
@@ -1462,6 +1869,33 @@ function bindDetail() {
   });
 }
 
+function downloadTextFile(filename, text) {
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function redripFromDetail(d) {
+  const drip = d.drip;
+  const target = drip.targetType === 'google' && googleReady() ? 'google-new' : 'local-new';
+  prefillComposer({
+    title: drip.title,
+    text: d.text || '',
+    durationMs: drip.durationMs,
+    options: drip.options,
+    workWindow: drip.workWindow,
+    target,
+  });
+  navigate('#composer');
+  toast('Draft loaded into the composer — adjust anything and start again.', 'success');
+}
+
 async function onDetailAction(action, btn) {
   const d = state.detail;
   if (!d) return;
@@ -1469,7 +1903,26 @@ async function onDetailAction(action, btn) {
     openDocPreview(d.drip.targetDocId);
     return;
   }
-  if (action === 'pause' || action === 'resume' || action === 'stop' || action === 'delete') {
+  if (action === 'redrip') {
+    redripFromDetail(d);
+    return;
+  }
+  if (action === 'copy-draft') {
+    const ok = await copyText(d.text || '');
+    toast(ok ? 'Draft copied to your clipboard.' : 'Could not copy the draft — select and copy it from the document instead.', ok ? 'success' : 'error');
+    return;
+  }
+  if (action === 'export-draft') {
+    const base = String(d.drip.title || 'draft')
+      .trim()
+      .replace(/[^\w\- ]+/g, '')
+      .replace(/\s+/g, '-')
+      .slice(0, 60) || 'draft';
+    downloadTextFile(`${base}.txt`, d.text || '');
+    toast('Draft exported as a .txt file.', 'success');
+    return;
+  }
+  if (['pause', 'resume', 'stop', 'delete', 'start-now', 'finish'].includes(action)) {
     const updated = await dripAction(action, d.id, btn);
     if (updated && state.detail === d) {
       d.drip = updated;
@@ -1736,8 +2189,16 @@ function settingsGoogleHtml() {
 function settingsServerHtml() {
   const s = state.status;
   const stats = s?.stats || {};
+  const runtime = s?.runtime || {};
+  const isBinary = runtime.mode === 'binary';
+  const runtimeLabel = isBinary
+    ? `Single executable · ${runtime.platform || ''}-${runtime.arch || ''}`
+    : `Node.js ${runtime.node || '—'} · ${runtime.platform || ''}-${runtime.arch || ''}`;
+  const dataDir = String(s?.dataDir || 'data').replace(/[\\/]+$/, '');
+  const sep = dataDir.includes('\\') ? '\\' : '/';
+  const dbPath = `${dataDir}${sep}opendrip.db`;
   return `<div class="settings-head">
-      <div><h2>Server</h2><p class="hint">OpenDrip runs on this machine as a single Node.js process.</p></div>
+      <div><h2>Server</h2><p class="hint">OpenDrip runs on this machine as ${isBinary ? 'a single executable' : 'a single Node.js process'}.</p></div>
       <span class="pill pill-soft">v${esc(s?.version || '0.0.0')}</span>
     </div>
     <div class="stat-grid">
@@ -1747,11 +2208,34 @@ function settingsServerHtml() {
       <div class="stat-mini"><strong>${fmtInt(stats.wordsDripped)}</strong><span>words dripped</span></div>
     </div>
     <dl class="detail-list" style="margin-top:15px">
+      <div class="detail-row"><dt>Runtime</dt><dd>${esc(runtimeLabel)}</dd></div>
       <div class="detail-row"><dt>Timezone</dt><dd>${esc(s?.server?.timezone || 'UTC')}</dd></div>
       <div class="detail-row"><dt>Durations</dt><dd>1 minute – 30 days</dd></div>
       <div class="detail-row"><dt>Engine tick</dt><dd>every 250 ms, server-side</dd></div>
-      <div class="detail-row"><dt>Storage</dt><dd>SQLite · <code>data/opendrip.db</code></dd></div>
+      <div class="detail-row"><dt>Storage</dt><dd>SQLite · <code class="db-path">${esc(dbPath)}</code></dd></div>
     </dl>`;
+}
+
+function notifyCardHtml() {
+  const supported = typeof Notification !== 'undefined';
+  const enabled = notificationsEnabled();
+  const perm = supported ? Notification.permission : 'unsupported';
+  let hint = 'Get a browser notification when a drip finishes or stops with an error.';
+  if (!supported) hint = 'This browser does not support notifications.';
+  else if (perm === 'denied') hint = 'Notifications are blocked for this site. Allow them in your browser settings, then reload.';
+  else if (perm === 'default' && !enabled) hint = 'Turning this on will ask your browser for permission.';
+  const on = enabled && perm === 'granted';
+  return `<div class="settings-head">
+      <div><h2>Notifications</h2><p class="hint">${esc(hint)}</p></div>
+      <span class="status-pill ${on ? 'is-completed' : 'is-stopped'}">${on ? 'On' : 'Off'}</span>
+    </div>
+    <div class="settings-body">
+      <label class="notify-row">
+        <span class="switch-copy"><strong>Browser notifications</strong><span class="hint">Notify me when a drip finishes or stops with an error.</span></span>
+        <input type="checkbox" id="notify-toggle" class="sr-only"${on ? ' checked' : ''}${!supported || perm === 'denied' ? ' disabled' : ''}>
+        <span class="switch" aria-hidden="true"></span>
+      </label>
+    </div>`;
 }
 
 function settingsAboutHtml() {
@@ -1768,6 +2252,7 @@ function settingsAboutHtml() {
 function renderSettings() {
   $('#google-card').innerHTML = settingsGoogleHtml();
   $('#server-card').innerHTML = settingsServerHtml();
+  $('#notify-card').innerHTML = notifyCardHtml();
   $('#about-card').innerHTML = settingsAboutHtml();
 }
 
@@ -1782,6 +2267,35 @@ async function enterSettings() {
 
 function bindSettings() {
   const view = $('#view-settings');
+  view.addEventListener('change', async (e) => {
+    if (e.target.id !== 'notify-toggle') return;
+    if (e.target.checked) {
+      if (typeof Notification === 'undefined') {
+        toast('This browser does not support notifications.', 'error');
+        renderSettings();
+        return;
+      }
+      let perm = Notification.permission;
+      if (perm === 'default') {
+        try {
+          perm = await Notification.requestPermission();
+        } catch {
+          perm = 'denied';
+        }
+      }
+      if (perm === 'granted') {
+        storage.set(NOTIFY_KEY, '1');
+        toast('Browser notifications enabled.', 'success');
+      } else {
+        storage.remove(NOTIFY_KEY);
+        toast('Notification permission was not granted.', 'error');
+      }
+    } else {
+      storage.remove(NOTIFY_KEY);
+      toast('Browser notifications turned off.');
+    }
+    renderSettings();
+  });
   view.addEventListener('click', async (e) => {
     const copyBtn = e.target.closest('[data-copy]');
     if (copyBtn) {
@@ -1826,7 +2340,7 @@ let lastGlobalDripsFetch = 0;
 function onSecond() {
   // Live countdowns on the drips list.
   if (state.route.name === 'drips') {
-    for (const d of filterDrips(state.drips, state.dripsFilter)) updateDripCard(d);
+    for (const d of visibleDrips()) updateDripCard(d);
     if (Date.now() - state.dripsLoadedAt >= 1200) refreshDrips();
   } else if (state.route.name !== 'detail') {
     if (Date.now() - lastGlobalDripsFetch >= 4000) {
@@ -1845,6 +2359,100 @@ function onSecond() {
       if (meta) meta.textContent = `${plural(d.words, 'word', 'words')} · updated ${fmtRelative(d.updatedAt, serverNow())}`;
     }
   }
+}
+
+/* ============================ HELP & SHORTCUTS ============================ */
+
+function isTypingTarget(el) {
+  if (!el) return false;
+  const tag = el.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+}
+
+function openHelp() {
+  const dlg = $('#help-dialog');
+  if (dlg && !dlg.open) dlg.showModal();
+}
+
+function closeHelp() {
+  const dlg = $('#help-dialog');
+  if (dlg?.open) dlg.close();
+}
+
+function bindHelpAndKeys() {
+  const help = $('#help-dialog');
+  if (help) {
+    $('#help-btn')?.addEventListener('click', openHelp);
+    $('#help-close')?.addEventListener('click', closeHelp);
+    $('#help-done')?.addEventListener('click', closeHelp);
+    help.addEventListener('click', (e) => {
+      if (e.target === help) closeHelp();
+    });
+  }
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest?.('[data-open-help]');
+    if (btn) {
+      e.preventDefault();
+      openHelp();
+    }
+  });
+
+  let gAt = 0;
+  document.addEventListener('keydown', (e) => {
+    const dlg = document.querySelector('dialog[open]');
+    if (e.key === 'Escape') {
+      if (dlg && dlg.id === 'help-dialog') closeHelp();
+      return;
+    }
+    if (e.repeat) return;
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.key === 'Enter') {
+      if (dlg) return;
+      if (state.route.name === 'composer') {
+        e.preventDefault();
+        $('#composer-form').requestSubmit();
+      }
+      return;
+    }
+    if (mod || e.altKey) return;
+    if (isTypingTarget(e.target) || dlg) return;
+    const key = e.key.toLowerCase();
+    if (gAt && Date.now() - gAt < 1500) {
+      gAt = 0;
+      const routes = { c: '#composer', d: '#drips', o: '#documents', s: '#settings' };
+      if (routes[key]) {
+        e.preventDefault();
+        navigate(routes[key]);
+      }
+      return;
+    }
+    if (key === 'g') {
+      gAt = Date.now();
+      return;
+    }
+    if (e.key === '?') {
+      e.preventDefault();
+      openHelp();
+      return;
+    }
+    if (key === 'n') {
+      e.preventDefault();
+      navigate('#composer');
+      setTimeout(() => $('#draft-input')?.focus(), 60);
+      return;
+    }
+    if (key === '/') {
+      e.preventDefault();
+      if (state.route.name !== 'drips') navigate('#drips');
+      setTimeout(() => {
+        const el = $('#drip-search');
+        if (el) {
+          el.focus();
+          el.select();
+        }
+      }, 90);
+    }
+  });
 }
 
 /* ================================== INIT ================================== */
@@ -1871,6 +2479,7 @@ async function init() {
   bindDetail();
   bindDocuments();
   bindSettings();
+  bindHelpAndKeys();
 
   window.addEventListener('hashchange', handleRoute);
   document.addEventListener('visibilitychange', () => {
@@ -1879,6 +2488,7 @@ async function init() {
 
   renderDurationPresets();
   populateTimezoneSelect();
+  $('#schedule-at').value = defaultScheduleValue();
 
   handleAuthRedirect();
 
@@ -1901,6 +2511,21 @@ async function init() {
   populateTimezoneSelect();
   renderDurationPresets();
   renderComposerTargets();
+
+  // Restore an autosaved draft from this browser, if any.
+  const saved = loadSavedDraft();
+  if (saved && !$('#draft-input').value) {
+    $('#draft-input').value = saved.text || '';
+    $('#title-input').value = saved.title || '';
+    const savedEl = $('#draft-saved');
+    if (savedEl) savedEl.textContent = 'Saved in this browser';
+    const restore = $('#draft-restore');
+    if (restore) {
+      const textEl = $('#draft-restore-text');
+      if (textEl) textEl.textContent = `Restored your unsaved draft from ${fmtRelative(saved.savedAt || Date.now())}.`;
+      restore.hidden = false;
+    }
+  }
 
   handleRoute();
   setInterval(onSecond, 1000);

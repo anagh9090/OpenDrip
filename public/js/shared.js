@@ -85,6 +85,11 @@ const ICON_PATHS = {
   link: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>',
   inbox: '<path d="M4 13l2.5-8h11L20 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M4 13h4.5l1.5 3h4l1.5-3H20"/>',
   chevronRight: '<path d="M9 6l6 6-6 6"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.2 9.2a2.9 2.9 0 0 1 5.6 1c0 2-2.8 2.2-2.8 4.1"/><path d="M12 17.6h.01"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>',
+  calendar: '<rect x="4" y="5.5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
+  upload: '<path d="M12 16V5M7.5 9.5L12 5l4.5 4.5M5 19h14"/>',
 };
 
 export function icon(name, cls = '') {
@@ -262,6 +267,13 @@ export function dripTiming(drip, now = Date.now()) {
       return 'Writing…';
     case 'paused':
       return drip.pausedAt ? `Paused ${fmtRelative(drip.pausedAt, now)}` : 'Paused';
+    case 'scheduled': {
+      if (!drip.startAt) return 'Scheduled';
+      const until = drip.startAt - now;
+      if (until <= 1000) return 'Starting…';
+      if (until <= 24 * 60 * 60_000) return `Starts in ${fmtCountdown(until)}`;
+      return `Starts ${fmtDateTime(drip.startAt)}`;
+    }
     case 'completed':
       return drip.completedAt ? `Finished ${fmtRelative(drip.completedAt, now)}` : 'Finished';
     case 'stopped':
@@ -277,6 +289,7 @@ export function statusLabel(drip) {
   if (!drip) return '';
   if (drip.status === 'running') return drip.waiting ? 'Waiting' : 'Writing';
   if (drip.status === 'paused') return 'Paused';
+  if (drip.status === 'scheduled') return 'Scheduled';
   if (drip.status === 'completed') return 'Completed';
   if (drip.status === 'stopped') return 'Stopped';
   if (drip.status === 'error') return 'Error';
@@ -286,12 +299,25 @@ export function statusLabel(drip) {
 export function statusClass(drip) {
   if (!drip) return '';
   if (drip.status === 'running') return drip.waiting ? 'is-waiting' : 'is-running';
+  if (drip.status === 'scheduled') return 'is-scheduled';
   return `is-${drip.status}`;
 }
 
 export function statusPill(drip) {
   const dot = drip?.status === 'running' && !drip.waiting ? '<i class="live-dot"></i>' : '';
   return `<span class="status-pill ${statusClass(drip)}">${dot}${esc(statusLabel(drip))}</span>`;
+}
+
+export function fmtStartAt(ts) {
+  if (!ts) return '—';
+  const d = new Date(ts);
+  const now = new Date();
+  const dayDiff = Math.round(
+    (new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86_400_000,
+  );
+  if (dayDiff === 0) return `Today ${fmtClock(ts)}`;
+  if (dayDiff === 1) return `Tomorrow ${fmtClock(ts)}`;
+  return `${fmtDateShort(ts)} ${fmtClock(ts)}`;
 }
 
 export function targetBadge(drip) {
@@ -448,6 +474,8 @@ export function applyReplay(baseContent, events, uptoEventId = null) {
 /* ---------------------------- timeline grouping -------------------------- */
 
 const LIFECYCLE = {
+  scheduled: { kind: 'scheduled', label: 'Scheduled' },
+  started: { kind: 'started', label: 'Started writing' },
   paused: { kind: 'paused', label: 'Paused' },
   resumed: { kind: 'resumed', label: 'Resumed' },
   stopped: { kind: 'stopped', label: 'Stopped' },

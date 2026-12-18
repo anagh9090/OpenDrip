@@ -43,6 +43,9 @@
       </nav>
 
       <div class="topbar-right">
+        <button class="icon-btn top-help" id="help-btn" type="button" title="Help & shortcuts (?)" aria-label="Help and keyboard shortcuts">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.2a2.9 2.9 0 0 1 5.6 1c0 2-2.8 2.2-2.8 4.1"/><path d="M12 17.6h.01"/></svg>
+        </button>
         <span class="top-pill" id="top-google" title="Google Docs connection">
           <i class="live-dot"></i><span id="top-google-text">Google Docs</span>
         </span>
@@ -72,13 +75,24 @@
             <div class="card-section">
               <div class="section-row">
                 <label class="label" for="draft-input">Your draft</label>
-                <button type="button" class="link-btn" id="draft-clear" hidden>Clear draft</button>
+                <div class="draft-tools">
+                  <button type="button" class="link-btn" id="draft-sample">Try a sample</button>
+                  <button type="button" class="link-btn" id="draft-import">Import file</button>
+                  <button type="button" class="link-btn" id="draft-clear" hidden>Clear draft</button>
+                  <input type="file" id="draft-file" accept=".txt,.md,.markdown,text/plain,text/markdown" hidden>
+                </div>
               </div>
-              <textarea id="draft-input" class="draft-input" rows="9" spellcheck="false" placeholder="Paste your draft here…"></textarea>
+              <div class="notice notice-info draft-restore" id="draft-restore" hidden>
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/><path d="M12 8v4l3 2"/></svg>
+                <div id="draft-restore-text"></div>
+                <button type="button" class="link-btn" id="draft-discard">Discard</button>
+              </div>
+              <textarea id="draft-input" class="draft-input" rows="9" spellcheck="false" placeholder="Paste your draft here… (or drag a .txt / .md file onto this box)"></textarea>
               <div class="draft-meta">
                 <span id="draft-words">0 words</span>
                 <span id="draft-chars">0 characters</span>
                 <span id="draft-read">~0 min read</span>
+                <span class="draft-saved" id="draft-saved"></span>
               </div>
             </div>
 
@@ -178,6 +192,18 @@
               </div>
             </div>
 
+            <div class="card-section">
+              <label class="switch-row">
+                <span class="switch-copy"><strong>Schedule for later</strong><span class="hint">Start writing automatically at a set date and time — great for mornings or launches.</span></span>
+                <input type="checkbox" id="schedule-enabled" class="sr-only">
+                <span class="switch" aria-hidden="true"></span>
+              </label>
+              <div class="schedule-fields" id="schedule-fields" hidden>
+                <label class="ww-field schedule-field"><span class="label">Start at</span><input type="datetime-local" id="schedule-at"></label>
+                <p class="hint" id="schedule-hint">Uses your computer's local time. You can start it early from the drip page.</p>
+              </div>
+            </div>
+
             <div class="composer-submit">
               <div class="notice notice-danger" id="composer-error" role="alert" hidden></div>
               <button type="submit" class="btn btn-primary btn-lg btn-block" id="start-btn">
@@ -213,6 +239,23 @@
             </span>
             <p><strong>Your words, your pace.</strong> OpenDrip only schedules text you wrote — it never generates, rewrites or “humanizes” anything. The final document is always exactly your draft.</p>
           </div>
+
+          <div class="card guide-card">
+            <div class="preview-head">
+              <span class="label">New here?</span>
+              <button class="link-btn" type="button" data-open-help>Full guide &amp; shortcuts</button>
+            </div>
+            <div class="guide-body">
+              <p><strong>What:</strong> OpenDrip types a draft you already wrote into a document over time.</p>
+              <p><strong>When:</strong> you have a finished draft and want it to land gradually — over an hour, a day or a week.</p>
+              <p><strong>Why:</strong> a calmer writing ritual, a natural version history, and a timelapse you can replay.</p>
+              <ol class="guide-steps">
+                <li>Paste your draft (or drag in a file)</li>
+                <li>Pick a duration and where it lands</li>
+                <li>Press Start — close the tab if you like; it keeps writing</li>
+              </ol>
+            </div>
+          </div>
         </aside>
       </div>
     </section>
@@ -229,7 +272,13 @@
           New drip
         </a>
       </div>
-      <div class="filter-row" id="drip-filters" role="group" aria-label="Filter drips"></div>
+      <div class="drips-toolbar">
+        <div class="filter-row" id="drip-filters" role="group" aria-label="Filter drips"></div>
+        <label class="search-box" for="drip-search">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+          <input type="search" id="drip-search" placeholder="Search title or document…" autocomplete="off" aria-label="Search drips">
+        </label>
+      </div>
       <div class="drips-list" id="drips-list"></div>
     </section>
 
@@ -322,6 +371,7 @@
       <div class="settings-grid">
         <div class="card settings-card" id="google-card"></div>
         <div class="card settings-card" id="server-card"></div>
+        <div class="card settings-card" id="notify-card"></div>
         <div class="card settings-card" id="about-card"></div>
       </div>
     </section>
@@ -376,6 +426,85 @@
       <div class="paper paper-dialog">
         <div class="paper-inner" id="doc-dialog-content"></div>
       </div>
+    </div>
+  </dialog>
+
+  <!-- Help & shortcuts dialog -->
+  <dialog id="help-dialog" class="dialog-wide help-dialog" aria-labelledby="help-title">
+    <div class="doc-dialog-head">
+      <div class="doc-dialog-meta">
+        <h3 id="help-title">OpenDrip — guide &amp; shortcuts</h3>
+        <span class="hint">What it is, when to use it, and how to get the most out of it.</span>
+      </div>
+      <div class="doc-dialog-actions">
+        <button class="icon-btn" id="help-close" type="button" aria-label="Close help">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="help-body">
+      <div class="help-grid">
+        <section class="help-section">
+          <h4>What is OpenDrip?</h4>
+          <p>A free, open-source paced-writing tool. Paste a draft you already wrote, pick how long it should take, and OpenDrip types it into a document a few words at a time — with natural pauses, occasional typos and fixes, and an optional revision sweep at the end. The final document is always exactly your draft.</p>
+        </section>
+        <section class="help-section">
+          <h4>When to use it</h4>
+          <ul>
+            <li>You finished a draft and want it to land in a document gradually instead of all at once.</li>
+            <li>You want a calmer routine: write in the morning and let the drip run through the day, or spread a long piece over a week with a work window.</li>
+            <li>You publish or share drafts over time and want a version history and timelapse you can replay.</li>
+          </ul>
+        </section>
+        <section class="help-section">
+          <h4>Why use it</h4>
+          <ul>
+            <li>Free &amp; open source (MIT), zero accounts, zero telemetry.</li>
+            <li>Local documents work out of the box; Google Docs is optional and connects with your own OAuth client.</li>
+            <li>Runs on your machine and keeps writing while the tab is closed. Active writing time survives pauses, restarts and work windows.</li>
+            <li>It only paces your own words — it never generates, rewrites or “humanizes” text.</li>
+          </ul>
+        </section>
+        <section class="help-section">
+          <h4>How it works</h4>
+          <ol>
+            <li><strong>Compose:</strong> paste a draft (or drag in a .txt / .md file). Drafts are autosaved in this browser.</li>
+            <li><strong>Choose:</strong> duration, target document, rhythm options, an optional work window, or schedule a start time.</li>
+            <li><strong>Start:</strong> the server writes word by word or in natural bursts. Pause, resume, finish now, stop or re-drip any time.</li>
+            <li><strong>Watch:</strong> open a drip to see the live paper preview, version history and a scrubbable timelapse.</li>
+          </ol>
+        </section>
+      </div>
+
+      <section class="help-section help-shortcuts">
+        <h4>Keyboard shortcuts</h4>
+        <div class="shortcut-grid">
+          <div><kbd>g</kbd> then <kbd>c</kbd><span>Go to Composer</span></div>
+          <div><kbd>g</kbd> then <kbd>d</kbd><span>Go to Drips</span></div>
+          <div><kbd>g</kbd> then <kbd>o</kbd><span>Go to Documents</span></div>
+          <div><kbd>g</kbd> then <kbd>s</kbd><span>Go to Settings</span></div>
+          <div><kbd>n</kbd><span>New drip (focus the draft box)</span></div>
+          <div><kbd>/</kbd><span>Search drips</span></div>
+          <div><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd><span>Start the drip from the composer</span></div>
+          <div><kbd>?</kbd><span>Open this guide</span></div>
+          <div><kbd>Esc</kbd><span>Close dialogs</span></div>
+        </div>
+      </section>
+
+      <section class="help-section help-tips">
+        <h4>Good to know</h4>
+        <ul>
+          <li><strong>Finish now:</strong> on a running or paused drip, writes every remaining step immediately — the result is identical to letting it run.</li>
+          <li><strong>Schedule:</strong> pick a start time in the composer; the drip starts itself, or press <em>Start now</em> on its page.</li>
+          <li><strong>Re-drip:</strong> loads a drip's draft and settings back into the composer to run it again.</li>
+          <li><strong>Search:</strong> filter drips by title or document name from the Drips tab.</li>
+          <li><strong>Notifications:</strong> turn on browser notifications in Settings to be told when a drip finishes or errors.</li>
+          <li><strong>Command line:</strong> <code>opendrip</code> starts the server, <code>opendrip demo</code> shows a sample drip, <code>opendrip guide</code> explains everything, <code>opendrip doctor</code> checks your setup.</li>
+        </ul>
+      </section>
+    </div>
+    <div class="dialog-actions help-actions">
+      <button class="btn btn-primary" id="help-done" type="button">Got it</button>
     </div>
   </dialog>
 

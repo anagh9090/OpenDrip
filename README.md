@@ -2,7 +2,7 @@
 
 **Free & open-source paced writing for Google Docs and local documents.** Paste a draft, pick a duration, and OpenDrip gradually types it in — with natural rhythm, typos that get fixed, an end-of-session revision sweep, a work window, and a live preview with a scrubbable version-history timeline.
 
-OpenDrip is a self-hosted, MIT-licensed alternative to [Dripwriter](https://www.dripwriter.com). It has **zero npm dependencies**, runs as a single Node.js process with a single SQLite file, and needs no accounts, no telemetry and no paid APIs.
+OpenDrip is a self-hosted, MIT-licensed alternative to [Dripwriter](https://www.dripwriter.com). It has **zero npm dependencies**, runs as a single Node.js process — or a **single-file executable** for Linux, macOS and Windows — with a single SQLite file, and needs no accounts, no telemetry and no paid APIs.
 
 - **Runs on your server, not in a browser tab.** Close the laptop, switch apps, go to class — the drip keeps going.
 - **Google Docs or local docs.** Connect a Google account with OAuth to create or continue Google Docs, or use the built-in local documents with zero setup.
@@ -10,16 +10,71 @@ OpenDrip is a self-hosted, MIT-licensed alternative to [Dripwriter](https://www.
 - **Word-by-word mode.** One word at a time for a slower, more deliberate feel.
 - **Typos & fixes.** Plausible slips get backspaced and corrected a beat later. Your final text is always exactly your draft.
 - **End-of-session revision sweep.** After the last word lands, OpenDrip re-reads a few spots — deleting and retyping words (sometimes with a quick typo).
-- **Pause, resume, stop.** Pause mid-drip and pick up exactly where you left off.
+- **Pause, resume, stop, finish now.** Pause mid-drip and pick up exactly where you left off — or finish instantly if you change your mind.
+- **Schedule a start time.** Pick a date and time in the composer; the drip starts itself (or press **Start now** early).
 - **Work window.** Only write during certain hours in your timezone (e.g. 09:00–23:00). A 6-hour drip started at 9 PM continues the next morning; only time inside the window counts.
 - **Live preview & timelapse.** Watch the document grow, scrub through the version history, replay it as a timelapse, or jump back to live.
 - **Durations from 1 minute to 30 days**, custom values included, with unlimited simultaneous drips.
+- **Quality-of-life extras Dripwriter lacks:** draft autosave, sample draft, file import/drag-drop, re-drip, search, keyboard shortcuts, browser notifications, copy/export draft, and an in-app guide.
 
 ---
 
-## Quick start
+## Run the single-file executable (no install)
 
-Requirements: **Node.js 22.13 or newer** (Node 24 LTS recommended). Nothing else — there is nothing to `npm install`.
+Every tagged release (`v*`) is built by GitHub Actions into one self-contained executable per platform — Node.js and the web dashboard are embedded, so **nothing needs to be installed**:
+
+| Platform | File |
+| --- | --- |
+| Linux x64 | `opendrip-linux-x64` |
+| macOS (Apple Silicon) | `opendrip-macos-arm64` |
+| macOS (Intel) | `opendrip-macos-x64` |
+| Windows x64 | `opendrip-windows-x64.exe` |
+
+Download the file for your system from the repository's **Releases** page (workflow runs also expose them as build artifacts), then:
+
+```bash
+# macOS / Linux
+chmod +x opendrip-macos-arm64
+./opendrip-macos-arm64
+
+# Windows (PowerShell or cmd)
+.\opendrip-windows-x64.exe
+```
+
+That's the whole setup. On first run OpenDrip prints a short **what / why / how** guide, starts the server, and opens the dashboard in your browser (http://localhost:8787/app). If port 8787 is busy it finds the next free port automatically; if an OpenDrip instance is already running there, it just opens that one. If you download the binary with a browser on macOS, Gatekeeper may ask you to confirm once — or run `xattr -d com.apple.quarantine ./opendrip-macos-arm64`.
+
+> Running from source? The executable is optional — see [Quick start](#quick-start-from-source).
+
+### Command line
+
+```text
+opendrip                 Start OpenDrip (default command)
+opendrip guide           What OpenDrip is, when to use it, how it works
+opendrip demo            Start OpenDrip and create a sample drip to watch
+opendrip doctor          Check your setup (port, data folder, Node, Google config)
+opendrip open            Open the dashboard of a running instance
+opendrip version         Print the version and platform
+opendrip help            Show all commands and flags
+```
+
+| Flag | Description |
+| --- | --- |
+| `--port`, `-p <n>` | Port to listen on (default `8787`). Fails instead of auto-incrementing when set explicitly. |
+| `--host <addr>` | Interface to bind (default `127.0.0.1`). |
+| `--data-dir <path>` | Folder for `opendrip.db` (default: OS user-data folder in binary mode, `./data` from source). |
+| `--no-open` | Do not open a browser. Also respected via `OPENDRIP_NO_OPEN=1`. |
+| `--quiet`, `-q` | Print less on startup. |
+| `--help`, `-h` / `--version`, `-v` | Show help / version. |
+
+Colored output is disabled automatically when piped, or with `NO_COLOR=1`. Press `Ctrl+C` to stop the server cleanly.
+
+**Where does the executable keep my data?** Without `--data-dir` or `OPENDRIP_DATA_DIR`, it uses your OS user-data folder: `~/.local/share/opendrip` on Linux (`$XDG_DATA_HOME/opendrip`), `~/Library/Application Support/OpenDrip` on macOS, `%APPDATA%\OpenDrip` on Windows. Settings → Server shows the exact path. A `.env` file is loaded automatically from the current folder, the executable's folder, or the data folder.
+
+---
+
+## Quick start from source
+
+Requirements: **Node.js 22.13 or newer** (Node 24 LTS recommended). Nothing else — there is nothing to `npm install` to run the app.
 
 ```bash
 git clone <your-fork-or-this-repo> OpenDrip
@@ -29,7 +84,7 @@ npm start
 
 Then open **http://localhost:8787/app**. The landing page is at http://localhost:8787/.
 
-That's it. Without any configuration, drips write into local documents stored in `./data/opendrip.db`. To use Google Docs, see [Connect Google Docs](#connect-google-docs).
+The source entrypoint shares the same CLI: `npm start -- --port 9000 --no-open`, `node server/index.js guide`, `node server/index.js doctor`, and so on. Without any configuration, drips write into local documents stored in `./data/opendrip.db`. To use Google Docs, see [Connect Google Docs](#connect-google-docs).
 
 ### Run with Docker
 
@@ -90,12 +145,14 @@ Everything is optional. Copy `.env.example` to `.env` (loaded automatically on s
 | `PORT` | `8787` | HTTP port. |
 | `HOST` | `127.0.0.1` | Interface to bind. Keep it on loopback unless you put an authenticating proxy in front. |
 | `BASE_URL` | `http://localhost:8787` | Public origin of your instance. Used to build the Google OAuth redirect URI. |
-| `OPENDRIP_DATA_DIR` | `./data` | Directory holding `opendrip.db` (SQLite, mode `0600`). |
+| `OPENDRIP_DATA_DIR` | `./data` (source) · OS user-data folder (binary) | Directory holding `opendrip.db` (SQLite, mode `0600`). |
 | `GOOGLE_CLIENT_ID` | — | Google OAuth client ID. Enables the Google Docs options when set with the secret. |
 | `GOOGLE_CLIENT_SECRET` | — | Google OAuth client secret. |
 | `GOOGLE_REDIRECT_URI` | `${BASE_URL}/api/auth/google/callback` | Override only if your callback URL differs from the default. |
 
 Docker Compose overrides `HOST` to `0.0.0.0` and `OPENDRIP_DATA_DIR` to `/data` inside the container.
+
+Command-line flags (`--port`, `--host`, `--data-dir`) override the environment for that run. A `.env` file is loaded from the current directory, the executable's directory (binary mode) or the project root (source mode), and the data directory.
 
 ---
 
@@ -103,7 +160,7 @@ Docker Compose overrides `HOST` to `0.0.0.0` and `OPENDRIP_DATA_DIR` to `/data` 
 
 ### Composer
 
-1. **Paste your draft** (plain text, up to 200,000 characters). Title is optional — it defaults to the first line.
+1. **Paste your draft** (plain text, up to 200,000 characters), drag in a `.txt` / `.md` file, or click **Import file**. **Try a sample** loads a demo draft. Drafts are autosaved in this browser and restored if you close the tab — with a notice letting you keep or discard them. Title is optional — it defaults to the first line (or the imported filename).
 2. **Pick a duration** from the presets (30 minutes to 7 days) or choose **Custom…** for anything from 1 minute to 30 days.
 3. **Choose where it lands:**
    - *New local doc* — a fresh document inside OpenDrip.
@@ -112,11 +169,12 @@ Docker Compose overrides `HOST` to `0.0.0.0` and `OPENDRIP_DATA_DIR` to `/data` 
    - *Existing Google Doc* — paste a Docs link (or document ID); the drip continues after the existing text.
 4. **Rhythm:** toggle word-by-word typing, typos & fixes, and the end-of-session revision sweep.
 5. Optionally enable a **work window** (start time, end time and timezone).
-6. Press **Start dripping**. The preview panel on the right updates live with word count, pace and estimated finish time.
+6. Optionally enable **Schedule for later** and pick a start date and time — the drip stays *Scheduled* until then and starts automatically, or you can press **Start now** on its page.
+7. Press **Start dripping** (or **Schedule drip**). The preview panel on the right updates live with word count, pace and estimated finish time (including the scheduled start when enabled).
 
 ### Drips
 
-The **Drips** tab lists every drip with its status, progress, timing and quick actions (pause, resume, stop, delete). Filters split them into All / Active / Completed / Stopped. The tab badge shows how many drips are active.
+The **Drips** tab lists every drip with its status, progress, timing and quick actions (pause, resume, finish now, start now/cancel, stop, delete). Filters split them into All / Active / Completed / Stopped; **Active** includes running, paused and scheduled drips. Use the search box (or press `/`) to filter by title or document name. The tab badge and browser tab title show how many drips are active.
 
 ### Drip detail
 
@@ -126,16 +184,30 @@ Click any drip to open its detail view:
 - **Timelapse** — play the whole drip back, drag the slider, or click any version-history entry to jump to that moment. **Jump to live** returns to the present.
 - **Version history** — writing bursts grouped by time, typo → fix pairs (`"teh" → "the"`), revision sweeps, pauses, resumes and completion, each with a timestamp.
 - **Stats and details** — words, progress, pace, estimated finish, work window, rhythm and options.
+- **Actions** — pause/resume, **Finish now** (writes every remaining step immediately; the final document is identical to letting it run), stop, **Start now** / **Cancel** for scheduled drips, **Re-drip** (loads the draft and settings back into the composer), **Copy draft**, and **Export .txt**.
 
-While a drip is running the page polls incrementally (`?after=<lastEventId>`) and stops polling once the drip completes or is stopped. A banner tells you if the drip is waiting outside its work window, paused, errored (with a **Resume** button) or completed.
+While a drip is running the page polls incrementally (`?after=<lastEventId>`) and stops polling once the drip completes or is stopped. A banner tells you if the drip is scheduled, waiting outside its work window, paused, errored (with a **Resume** button) or completed.
 
 ### Documents
 
-The **Documents** tab lists local documents with word counts and snippets. Open one in a paper dialog, export it as a `.txt` file, create a blank document, or delete it. A document that an active drip is writing into cannot be deleted until the drip stops or finishes.
+The **Documents** tab lists local documents with word counts and snippets. Open one in a paper dialog, export it as a `.txt` file, create a blank document, or delete it. A document that an active or scheduled drip is writing into cannot be deleted until the drip stops or finishes.
 
 ### Settings
 
-Shows the Google connection state (with copy-paste setup steps and your redirect URI when not configured), server stats, and the ethical-use note.
+Shows the Google connection state (with copy-paste setup steps and your redirect URI when not configured), server stats with the actual runtime and database path, a **Browser notifications** toggle (get notified when a drip finishes or errors), and the ethical-use note. The `?` button in the top bar (or pressing `?`) opens the full in-app guide covering what OpenDrip is, when and why to use it, and how it works.
+
+### Keyboard shortcuts
+
+| Keys | Action |
+| --- | --- |
+| `g` then `c` / `d` / `o` / `s` | Go to Composer / Drips / Documents / Settings |
+| `n` | New drip (focus the draft box) |
+| `/` | Search drips |
+| `Ctrl`/`⌘` + `Enter` | Start the drip from the composer |
+| `?` | Open the guide & shortcuts dialog |
+| `Esc` | Close dialogs |
+
+Shortcuts are ignored while typing in a field.
 
 ---
 
@@ -149,15 +221,25 @@ public/                     No-build frontend (vanilla ES modules)
   css/                      base.css (tokens), landing.css, app.css
 
 server/
-  index.js                  Entry point: loads .env, starts HTTP server and engine timer
-  config.js                 Environment → config
-  app.js                    HTTP API, OAuth callbacks, static files, security headers / CSP
-  engine.js                 Drip lifecycle, 250 ms tick loop, local & Google step application
+  index.js                  Source entry point: Node version check, then runs the CLI
+  cli.js                    Friendly CLI: start, guide, demo, doctor, open, version, help; browser opener, port fallback
+  sea-entry.js              Entry bundled into the single-file executable (embedded assets + CLI)
+  assets.js                 Embedded asset store used by the executable (falls back to disk in source mode)
+  sample.js                 Sample draft used by "Try a sample" and `opendrip demo`
+  config.js                 Environment → config, SEA-safe paths, default data folder, version
+  app.js                    HTTP API, OAuth callbacks, static/embedded files, security headers / CSP
+  engine.js                 Drip lifecycle, 250 ms tick loop, scheduled starts, finish-now, local & Google step application
   planner.js                Deterministic drip planner (pure function)
   workclock.js              Work-window math using Intl timezones (DST-safe)
   google.js                 OAuth2 + Google Docs API client (create, read, batchUpdate)
   db.js                     SQLite storage (node:sqlite) — documents, drips, events, google_account
   util.js                   Small helpers (errors, IDs, word count, newline normalization)
+
+scripts/
+  build-sea.mjs             Bundles server + public assets and injects a Node SEA into a single executable
+  smoke-binary.mjs          End-to-end smoke test for a built executable
+
+.github/workflows/build.yml CI: tests on Node 22/24, builds Linux/macOS/Windows executables, releases on tags
 
 test/                       node:test suites (planner, work clock, engine, API)
 ```
@@ -175,7 +257,7 @@ Replaying every operation against the base document yields **exactly** the origi
 
 ### The engine
 
-A single 250 ms interval ticks running drips. For each drip the engine computes the elapsed wall-clock delta since the previous tick, and:
+A single 250 ms interval ticks running drips (and starts scheduled drips whose time has come). For each drip the engine computes the elapsed wall-clock delta since the previous tick, and:
 
 - advances `active_ms` only when the drip is `running` **and** the current time is inside its work window,
 - discards deltas larger than 10 seconds (server was down or asleep — downtime is never counted as writing),
@@ -187,7 +269,7 @@ The active clock is persisted, so drips survive restarts and pause/resume is exa
 
 ### Data
 
-SQLite at `${OPENDRIP_DATA_DIR:-./data}/opendrip.db` (WAL mode, file permissions `0600`):
+SQLite at `opendrip.db` inside the data folder — `./data` from source, the OS user-data folder for the single-file executable, or wherever `OPENDRIP_DATA_DIR` / `--data-dir` points (WAL mode, file permissions `0600`):
 
 | Table | Contents |
 | --- | --- |
@@ -203,7 +285,7 @@ All endpoints are JSON under `/api/` and are used by the dashboard itself.
 
 | Method & path | Purpose |
 | --- | --- |
-| `GET /api/status` | Server info, Google connection state, limits, presets, defaults, stats. |
+| `GET /api/status` | Server info, runtime (`binary`/`node`), data folder, sample draft, Google connection state, limits, presets, defaults, stats. |
 | `GET /api/auth/google` | Start Google OAuth (redirects to Google). |
 | `GET /api/auth/google/callback` | OAuth callback; redirects back to `/app?google=…`. |
 | `POST /api/auth/google/disconnect` | Delete stored Google tokens. |
@@ -211,10 +293,11 @@ All endpoints are JSON under `/api/` and are used by the dashboard itself.
 | `GET /api/docs` · `POST /api/docs` | List / create local documents. |
 | `GET /api/docs/:id` · `DELETE /api/docs/:id` | Read / delete a local document. |
 | `GET /api/docs/:id/export` | Download the document as `.txt`. |
-| `GET /api/drips` · `POST /api/drips` | List drip summaries / start a drip. |
-| `GET /api/drips/:id?after=<eventId>` | Drip detail with incremental events (`baseContent` only on the initial fetch). |
+| `GET /api/drips` · `POST /api/drips` | List drip summaries / start a drip. Pass `startAt` (epoch ms, up to a year ahead) to schedule it instead. |
+| `GET /api/drips/:id?after=<eventId>` | Drip detail with incremental events (`baseContent` and `text` on the initial fetch). |
 | `DELETE /api/drips/:id` | Delete a completed, stopped or errored drip. |
-| `POST /api/drips/:id/pause` · `resume` · `stop` | Lifecycle actions. |
+| `POST /api/drips/:id/pause` · `resume` · `stop` · `finish` | Lifecycle actions. `finish` applies every remaining step immediately and completes the drip. |
+| `POST /api/drips/:id/start-now` | Start a scheduled drip immediately. |
 
 Errors are returned as `{ "error": "…", "code": "…" }` with an appropriate HTTP status (e.g. `409` when a document already has an active drip, `401` with `code: "not_connected"` for Google operations without a connected account).
 
@@ -239,12 +322,21 @@ By default OpenDrip listens on `127.0.0.1` and has **no user accounts or authent
 ## Development
 
 ```bash
-npm start          # run the server
-npm run dev        # run with node --watch
-npm test           # planner, work clock, engine and API tests (node:test)
+npm start              # run from source
+npm run dev            # run with node --watch
+npm test               # planner, work clock, engine and API tests (node:test)
+npm install            # only needed to build executables (esbuild + postject devDependencies)
+npm run build:sea      # build dist/opendrip-<platform>-<arch> with embedded frontend
+node scripts/smoke-binary.mjs   # smoke-test the built executable
 ```
 
-There is no build step and no dependency tree: edit files in `public/` or `server/`, restart, done. Tests use a fake clock and stub Google client, so the whole suite runs offline in well under a minute.
+There is no build step to run from source and no runtime dependency tree: edit files in `public/` or `server/`, restart, done. Tests use a fake clock and stub Google client, so the whole suite runs offline in well under a minute.
+
+### Single-file executables & CI
+
+`.github/workflows/build.yml` runs the test suite on Node 22 and 24, then builds executables on Linux x64, macOS arm64, macOS x64 and Windows x64, smoke-tests each one, and uploads them as artifacts. Pushing a tag like `v1.1.0` creates a GitHub release with all four files attached.
+
+`npm run build:sea` does the same build locally: it bundles `server/sea-entry.js` with esbuild (embedding everything under `public/` as a virtual asset module), turns the bundle into a Node single-executable application blob, and injects it into a copy of the Node binary with postject (re-signing the binary on macOS). The resulting `dist/opendrip-<platform>-<arch>` is fully self-contained — no Node.js install, no `node_modules`, no `public/` folder needed.
 
 ---
 

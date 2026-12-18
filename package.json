@@ -1,6 +1,6 @@
 {
   "name": "opendrip",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Free & open-source paced writing for Google Docs and local documents. Paste your draft, pick a duration, and let it drip in.",
   "type": "module",
   "license": "MIT",
@@ -9,9 +9,14 @@
   },
   "scripts": {
     "start": "node server/index.js",
-    "dev": "node --watch server/index.js",
+    "dev": "node --watch server/index.js --no-open",
     "test": "node --test",
-    "check": "node --check server/index.js && node --test"
+    "check": "node --check server/index.js && node --test",
+    "build:sea": "node scripts/build-sea.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "postject": "1.0.0-alpha.6"
   },
   "keywords": [
     "writing",
@@ -20,6 +25,7 @@
     "drip",
     "auto-typer",
     "self-hosted",
-    "open-source"
+    "open-source",
+    "single-executable"
   ]
 }

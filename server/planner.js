@@ -257,7 +257,7 @@ function buildActions(units, { rng, typos, revisionSweep, prefix, normalized, wo
     const eligible = [];
     for (let i = 1; i < units.length; i++) {
       const u = units[i];
-      if (u.words > 0 && u.wordSpans.some((w) => w.word.length >= 4 && /[A-Za-z]/.test(w.word))) eligible.push(i);
+      if (u.words > 0 && u.wordSpans.some((w) => (w.word.match(/[A-Za-z]/g) || []).length >= 4)) eligible.push(i);
     }
     if (eligible.length) forcedTypoIndex = eligible[Math.floor(rng() * eligible.length)];
   }
@@ -273,7 +273,7 @@ function buildActions(units, { rng, typos, revisionSweep, prefix, normalized, wo
     if (typos && !first && unit.words > 0) {
       const prob = chunkMode ? 0.075 : 0.02;
       if (i === forcedTypoIndex || rng() < prob) {
-        const candidates = unit.wordSpans.filter((w) => w.word.length >= 4 && /[A-Za-z]/.test(w.word));
+        const candidates = unit.wordSpans.filter((w) => (w.word.match(/[A-Za-z]/g) || []).length >= 4);
         if (candidates.length) {
           const pick = candidates[Math.floor(rng() * candidates.length)];
           const typoWord = makeTypo(pick.word, rng);

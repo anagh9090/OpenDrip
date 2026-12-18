@@ -12,7 +12,9 @@ import {
 } from './planner.js';
 import { normalizeWorkWindow, serverTimezone } from './workclock.js';
 import { HttpError, randomId, countWords, slugifyFilename, normalizeNewlines } from './util.js';
-import { PUBLIC_DIR } from './config.js';
+import { PUBLIC_DIR, isSeaMode } from './config.js';
+import { getEmbeddedAsset } from './assets.js';
+import { SAMPLE_DRAFT, SAMPLE_TITLE } from './sample.js';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -157,7 +159,30 @@ export function createApp({ config, now = () => Date.now() }) {
     let rel;
     if (pathname === '/' || pathname === '/index.html') rel = 'index.html';
     else if (pathname === '/app' || pathname === '/app/' || pathname === '/app.html') rel = 'app.html';
-    else rel = pathname.replace(/^\/+/, '');
+    else rel = pathname.replace(/^\/+/, '').replace(/\\/g, '/');
+
+    const sendBuffer = (body, ext) => {
+      const isHtml = ext === '.html';
+      const headers = {
+        ...SECURITY_HEADERS,
+        'Content-Type': MIME[ext] || 'application/octet-stream',
+        'Content-Length': body.length,
+        'Cache-Control': 'no-cache',
+      };
+      if (isHtml) headers['Content-Security-Policy'] = HTML_CSP;
+      res.writeHead(200, headers);
+      res.end(req.method === 'HEAD' ? undefined : body);
+    };
+
+    // Single-executable builds embed the web assets in the binary.
+    if (!rel.split('/').includes('..')) {
+      const embedded = getEmbeddedAsset(rel);
+      if (embedded) {
+        sendBuffer(embedded.body, path.extname(rel).toLowerCase());
+        return;
+      }
+    }
+
     const filePath = path.resolve(PUBLIC_DIR, rel);
     if (!filePath.startsWith(PUBLIC_DIR + path.sep)) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -210,6 +235,14 @@ export function createApp({ config, now = () => Date.now() }) {
         version: config.version,
         google: google.status(),
         server: { timezone: serverTimezone(), now: now() },
+        runtime: {
+          mode: isSeaMode() ? 'binary' : 'node',
+          node: process.version,
+          platform: process.platform,
+          arch: process.arch,
+        },
+        dataDir: config.dataDir,
+        sample: { title: SAMPLE_TITLE, text: SAMPLE_DRAFT },
         limits: { minDurationMs: MIN_DURATION_MS, maxDurationMs: MAX_DURATION_MS },
         presets: DURATION_PRESETS,
         defaults: DEFAULT_OPTIONS,
@@ -288,7 +321,7 @@ export function createApp({ config, now = () => Date.now() }) {
       const id = decodeURIComponent(m[1]);
       const doc = store.getDoc(id);
       if (!doc) throw new HttpError(404, 'Document not found.');
-      const busy = store.listDripsByTarget('local', id).some((d) => d.status === 'running' || d.status === 'paused');
+      const busy = store.listDripsByTarget('local', id).some((d) => d.status === 'running' || d.status === 'paused' || d.status === 'scheduled');
       if (busy) throw new HttpError(409, 'This document has an active drip. Stop it before deleting the document.');
       store.deleteDoc(id);
       return sendJson(res, 200, { ok: true });
@@ -325,7 +358,7 @@ export function createApp({ config, now = () => Date.now() }) {
       const workWindow = parseWorkWindow(body.workWindow);
       const target = parseTarget(body.target);
       const title = typeof body.title === 'string' ? body.title : '';
-      const drip = await engine.createDrip({ title, text: body.text, durationMs, options, workWindow, target });
+      const drip = await engine.createDrip({ title, text: body.text, durationMs, options, workWindow, target, startAt: body.startAt });
       return sendJson(res, 201, engine.getDripDetail(drip.id));
     }
 
@@ -339,13 +372,17 @@ export function createApp({ config, now = () => Date.now() }) {
       return sendJson(res, 200, { ok: true });
     }
 
-    m = /^\/api\/drips\/([^/]+)\/(pause|resume|stop)$/.exec(pathname);
+    m = /^\/api\/drips\/([^/]+)\/(pause|resume|stop|start-now|finish)$/.exec(pathname);
     if (m && method === 'POST') {
       const id = decodeURIComponent(m[1]);
       const action = m[2];
       if (action === 'pause') engine.pause(id);
       else if (action === 'resume') engine.resume(id);
-      else engine.stop(id);
+      else if (action === 'start-now') engine.startNow(id);
+      else if (action === 'finish') {
+        const done = await engine.finish(id);
+        if (!done) throw new HttpError(409, 'The drip was stopped before it could finish.');
+      } else engine.stop(id);
       return sendJson(res, 200, { drip: engine.getDrip(id) });
     }
 

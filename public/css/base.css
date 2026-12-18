@@ -299,6 +299,8 @@ a {
 input[type="text"],
 input[type="number"],
 input[type="time"],
+input[type="datetime-local"],
+input[type="search"],
 input[type="email"],
 textarea,
 select {
@@ -321,6 +323,8 @@ textarea::placeholder {
 input[type="text"]:focus,
 input[type="number"]:focus,
 input[type="time"]:focus,
+input[type="datetime-local"]:focus,
+input[type="search"]:focus,
 textarea:focus,
 select:focus {
   outline: none;
@@ -423,6 +427,11 @@ input:focus-visible + .switch {
 .status-pill.is-completed {
   background: var(--ok-soft);
   color: var(--ok);
+}
+
+.status-pill.is-scheduled {
+  background: var(--violet-soft);
+  color: var(--violet);
 }
 
 .status-pill.is-stopped {
@@ -530,6 +539,27 @@ input:focus-visible + .switch {
 
 .notice strong {
   font-weight: 700;
+}
+
+/* ------------------------------- keyboard keys ------------------------------ */
+
+kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--line-2);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+  line-height: 1;
+  white-space: nowrap;
 }
 
 /* --------------------------------- toasts ---------------------------------- */
