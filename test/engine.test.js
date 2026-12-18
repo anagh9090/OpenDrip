@@ -257,7 +257,7 @@ test('pause freezes progress and resume continues from the same spot', async () 
       target: { type: 'local' },
     });
     await runFor(engine, h.clock, 20_000);
-    engine.pause(drip.id);
+    await engine.pause(drip.id);
     const paused = engine.getDrip(drip.id);
     assert.equal(paused.status, 'paused');
     const activeAtPause = paused.activeMs;
@@ -271,7 +271,7 @@ test('pause freezes progress and resume continues from the same spot', async () 
     assert.equal(h.store.getDoc(drip.target_doc_id).content, contentAtPause);
     assert.equal(stillPaused.status, 'paused');
 
-    engine.resume(drip.id);
+    await engine.resume(drip.id);
     const resumed = engine.getDrip(drip.id);
     assert.equal(resumed.status, 'running');
     assert.ok(resumed.endsAt > paused.endsAt, 'ETA shifts by the pause duration');
@@ -294,14 +294,14 @@ test('stop halts the drip and leaves partial text in place', async () => {
     const engine = createEngine({ store: h.store, google: makeStubGoogle(), now: h.clock.now });
     const drip = await engine.createDrip({ text: DRAFT, durationMs: 60_000, target: { type: 'local' } });
     await runFor(engine, h.clock, 15_000);
-    engine.stop(drip.id);
+    await engine.stop(drip.id);
     const partial = h.store.getDoc(drip.target_doc_id).content;
     assert.ok(partial.length > 0 && partial.length < DRAFT.length);
     await runFor(engine, h.clock, 60_000);
     assert.equal(engine.getDrip(drip.id).status, 'stopped');
     assert.equal(h.store.getDoc(drip.target_doc_id).content, partial);
     assert.ok(DRAFT.startsWith(partial));
-    assert.throws(() => engine.pause(drip.id), (err) => err.status === 409);
+    await assert.rejects(() => engine.pause(drip.id), (err) => err.status === 409);
   } finally {
     h.cleanup();
   }
@@ -420,7 +420,7 @@ test('google API failure marks the drip errored and resume recovers', async () =
     let types = engine.getDripDetail(drip.id).events.map((e) => e.type);
     assert.ok(types.includes('error'));
 
-    engine.resume(drip.id);
+    await engine.resume(drip.id);
     s = engine.getDrip(drip.id);
     assert.equal(s.status, 'running');
     assert.equal(s.error, null);
@@ -467,10 +467,81 @@ test('incremental event fetch and delete rules', async () => {
     assert.ok(next.events.length > 0);
     assert.ok(next.events.every((e) => e.id > lastId));
     assert.ok(!('baseContent' in next));
-    assert.throws(() => engine.deleteDrip(drip.id), (err) => err.status === 409);
-    engine.stop(drip.id);
-    engine.deleteDrip(drip.id);
+    await assert.rejects(() => engine.deleteDrip(drip.id), (err) => err.status === 409);
+    await engine.stop(drip.id);
+    await engine.deleteDrip(drip.id);
     assert.equal(engine.listDrips().length, 0);
+  } finally {
+    h.cleanup();
+  }
+});
+
+test('pause during an in-flight Google tick is serialized without losing progress', async () => {
+  const h = makeHarness();
+  try {
+    const google = makeStubGoogle();
+    const engine = createEngine({ store: h.store, google, now: h.clock.now });
+    const drip = await engine.createDrip({
+      text: DRAFT,
+      durationMs: 60_000,
+      options: { typos: false, revisionSweep: false },
+      target: { type: 'google', mode: 'new' },
+    });
+    const targetDoc = google.state.docs.get(drip.target_doc_id);
+    const originalInsert = google.insertText.bind(google);
+    let release;
+    let call = 0;
+    google.insertText = async (...args) => {
+      call++;
+      if (call === 1) await new Promise((resolve) => { release = resolve; });
+      return originalInsert(...args);
+    };
+
+    h.clock.advance(250);
+    const ticking = engine.tick();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.ok(release, 'tick should be waiting on the Google insert');
+    const pausing = engine.pause(drip.id);
+    release();
+    await Promise.all([ticking, pausing]);
+
+    const paused = engine.getDrip(drip.id);
+    assert.equal(paused.status, 'paused');
+    const detail = engine.getDripDetail(drip.id);
+    const applied = detail.events.filter((e) => e.op);
+    assert.ok(applied.length > 0);
+    assert.equal(paused.stepIndex, applied.length, 'applied steps must be persisted before pausing');
+    assert.equal(replay(detail.baseContent, detail.events), targetDoc.text.slice(0, -1));
+
+    await engine.resume(drip.id);
+    await runUntilDone(engine, h.clock, 65_000);
+    assert.equal(engine.getDrip(drip.id).status, 'completed');
+    assert.equal(targetDoc.text, DRAFT + '\n');
+    const finalDetail = engine.getDripDetail(drip.id);
+    assert.equal(replay(finalDetail.baseContent, finalDetail.events), DRAFT);
+  } finally {
+    h.cleanup();
+  }
+});
+
+test('concurrent drips on the same document are serialized', async () => {
+  const h = makeHarness();
+  try {
+    const engine = createEngine({ store: h.store, google: makeStubGoogle(), now: h.clock.now });
+    const doc = h.store.createDoc({ id: 'doc-concurrent', title: 'Shared', content: 'Existing text.', now: h.clock.now() });
+    const input = {
+      text: 'More words drip in.',
+      durationMs: 60_000,
+      options: { typos: false, revisionSweep: false },
+      target: { type: 'local', docId: doc.id },
+    };
+    const results = await Promise.allSettled([engine.createDrip(input), engine.createDrip(input)]);
+    const fulfilled = results.filter((r) => r.status === 'fulfilled');
+    const rejected = results.filter((r) => r.status === 'rejected');
+    assert.equal(fulfilled.length, 1);
+    assert.equal(rejected.length, 1);
+    assert.equal(rejected[0].reason.status, 409);
+    assert.equal(engine.listDrips().filter((d) => d.targetDocId === doc.id && d.status === 'running').length, 1);
   } finally {
     h.cleanup();
   }

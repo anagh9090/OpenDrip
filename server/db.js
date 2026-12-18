@@ -1,7 +1,114 @@
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { safeJsonParse } from './util.js';
+
+const LOCK_FILE = 'opendrip.lock';
+
+function pidAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return err.code === 'EPERM';
+  }
+}
+
+function readLock(lockPath) {
+  try {
+    const data = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+    return data && typeof data === 'object' ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+function inUseError(pid) {
+  const err = new Error(
+    pid ? `Another OpenDrip process (pid ${pid}) is already using this data folder.` : 'Another OpenDrip process is already using this data folder.',
+  );
+  err.code = 'OPENDRIP_IN_USE';
+  if (pid) err.pid = pid;
+  return err;
+}
+
+/** Claim the data folder exclusively so two servers never write the same database. */
+function acquireLock(dataDir) {
+  const lockPath = path.join(dataDir, LOCK_FILE);
+  const token = `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const payload = JSON.stringify({ pid: process.pid, host: os.hostname(), token, startedAt: Date.now() });
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let fd = null;
+    try {
+      fd = fs.openSync(lockPath, 'wx', 0o600);
+    } catch (err) {
+      if (err.code !== 'EEXIST') throw err;
+    }
+    if (fd != null) {
+      let writeError = null;
+      try {
+        fs.writeFileSync(fd, payload);
+      } catch (err) {
+        writeError = err;
+      } finally {
+        try {
+          fs.closeSync(fd);
+        } catch {
+          /* ignore */
+        }
+      }
+      if (!writeError) return { lockPath, token };
+      try {
+        fs.unlinkSync(lockPath);
+      } catch {
+        /* ignore */
+      }
+      throw writeError;
+    }
+
+    const existing = readLock(lockPath);
+    if (existing) {
+      const sameHost = !existing.host || existing.host === os.hostname();
+      if (sameHost && pidAlive(Number(existing.pid))) throw inUseError(Number(existing.pid));
+      // Stale lock from a crashed process, or a data folder moved from another machine.
+      try {
+        fs.unlinkSync(lockPath);
+      } catch {
+        /* someone else removed it first */
+      }
+      continue;
+    }
+
+    // Unreadable lock: treat a fresh one as mid-write, an old one as stale.
+    let age = 0;
+    try {
+      age = Date.now() - fs.statSync(lockPath).mtimeMs;
+    } catch {
+      continue;
+    }
+    if (age < 5000) throw inUseError(null);
+    try {
+      fs.unlinkSync(lockPath);
+    } catch {
+      /* ignore */
+    }
+  }
+  throw inUseError(null);
+}
+
+function releaseLock(lock) {
+  if (!lock) return;
+  try {
+    const current = readLock(lock.lockPath);
+    if (!current || current.token !== lock.token) return;
+    fs.unlinkSync(lock.lockPath);
+  } catch {
+    /* already gone */
+  }
+}
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS documents (
@@ -105,32 +212,46 @@ export class Store {
     fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
     this.dataDir = dataDir;
     this.dbPath = path.join(dataDir, 'opendrip.db');
-    this.db = new DatabaseSync(this.dbPath);
+    this.lock = acquireLock(dataDir);
     try {
-      this.db.exec('PRAGMA journal_mode = WAL;');
-    } catch {
-      /* WAL is best-effort (e.g. some network filesystems) */
-    }
-    this.db.exec('PRAGMA synchronous = NORMAL;');
-    this.db.exec('PRAGMA foreign_keys = ON;');
-    this.db.exec('PRAGMA busy_timeout = 4000;');
-    this.db.exec(SCHEMA);
-    // Lightweight migrations for databases created by earlier versions.
-    const columns = new Set(this.db.prepare('PRAGMA table_info(drips)').all().map((c) => c.name));
-    if (!columns.has('start_at')) this.db.exec('ALTER TABLE drips ADD COLUMN start_at INTEGER');
-    try {
-      fs.chmodSync(this.dbPath, 0o600);
-    } catch {
-      /* ignore */
+      this.db = new DatabaseSync(this.dbPath);
+      try {
+        this.db.exec('PRAGMA journal_mode = WAL;');
+      } catch {
+        /* WAL is best-effort (e.g. some network filesystems) */
+      }
+      this.db.exec('PRAGMA synchronous = NORMAL;');
+      this.db.exec('PRAGMA foreign_keys = ON;');
+      this.db.exec('PRAGMA busy_timeout = 4000;');
+      this.db.exec(SCHEMA);
+      // Lightweight migrations for databases created by earlier versions.
+      const columns = new Set(this.db.prepare('PRAGMA table_info(drips)').all().map((c) => c.name));
+      if (!columns.has('start_at')) this.db.exec('ALTER TABLE drips ADD COLUMN start_at INTEGER');
+      try {
+        fs.chmodSync(this.dbPath, 0o600);
+      } catch {
+        /* ignore */
+      }
+    } catch (err) {
+      try {
+        this.db?.close();
+      } catch {
+        /* ignore */
+      }
+      releaseLock(this.lock);
+      this.lock = null;
+      throw err;
     }
   }
 
   close() {
     try {
-      this.db.close();
+      this.db?.close();
     } catch {
       /* ignore */
     }
+    releaseLock(this.lock);
+    this.lock = null;
   }
 
   /* ----------------------------- documents ----------------------------- */

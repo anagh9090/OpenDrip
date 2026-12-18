@@ -67,7 +67,7 @@ export function createEngine({ store, google, now = () => Date.now() }) {
   let timer = null;
   let queue = Promise.resolve();
 
-  /** Serialize engine work (ticks and "finish now") so steps are never applied twice. */
+  /** Serialize all engine work so steps, lifecycle changes and target checks never interleave. */
   function serialize(fn) {
     const run = queue.then(fn, fn);
     queue = run.then(
@@ -231,75 +231,78 @@ export function createEngine({ store, google, now = () => Date.now() }) {
     throw new HttpError(400, 'Unknown target type. Use "local" or "google".');
   }
 
-  async function createDrip({ title, text, durationMs, options = {}, workWindow = null, target, startAt = null }) {
-    const normalized = validateDraft(text);
-    const dur = validateDuration(durationMs);
-    const opts = { ...DEFAULT_OPTIONS, ...(options ?? {}) };
-    const cleanOpts = {
-      wordByWord: Boolean(opts.wordByWord),
-      typos: Boolean(opts.typos),
-      revisionSweep: Boolean(opts.revisionSweep),
-    };
-    let cleanTitle = typeof title === 'string' ? title.trim().slice(0, 120) : '';
-    if (!cleanTitle) cleanTitle = deriveTitle(normalized);
+  function createDrip(input) {
+    return serialize(async () => {
+      const { title, text, durationMs, options = {}, workWindow = null, target, startAt = null } = input;
+      const normalized = validateDraft(text);
+      const dur = validateDuration(durationMs);
+      const opts = { ...DEFAULT_OPTIONS, ...(options ?? {}) };
+      const cleanOpts = {
+        wordByWord: Boolean(opts.wordByWord),
+        typos: Boolean(opts.typos),
+        revisionSweep: Boolean(opts.revisionSweep),
+      };
+      let cleanTitle = typeof title === 'string' ? title.trim().slice(0, 120) : '';
+      if (!cleanTitle) cleanTitle = deriveTitle(normalized);
 
-    const createdAt = now();
-    let startAtMs = null;
-    if (startAt != null && startAt !== '') {
-      const n = Number(startAt);
-      if (!Number.isFinite(n)) throw new HttpError(400, 'Start time is invalid.');
-      if (n < createdAt + 1000) throw new HttpError(400, 'Scheduled start time must be in the future.');
-      if (n > createdAt + MAX_SCHEDULE_AHEAD_MS) {
-        throw new HttpError(400, 'Scheduled start time can be at most a year ahead.');
+      const createdAt = now();
+      let startAtMs = null;
+      if (startAt != null && startAt !== '') {
+        const n = Number(startAt);
+        if (!Number.isFinite(n)) throw new HttpError(400, 'Start time is invalid.');
+        if (n < createdAt + 1000) throw new HttpError(400, 'Scheduled start time must be in the future.');
+        if (n > createdAt + MAX_SCHEDULE_AHEAD_MS) {
+          throw new HttpError(400, 'Scheduled start time can be at most a year ahead.');
+        }
+        startAtMs = Math.round(n);
       }
-      startAtMs = Math.round(n);
-    }
-    const prepared = await prepareTarget(target, cleanTitle);
-    const prefix = computePrefix(prepared.baseContent);
+      const prepared = await prepareTarget(target, cleanTitle);
+      const prefix = computePrefix(prepared.baseContent);
 
-    let plan;
-    try {
-      plan = planDrip({ text: normalized, durationMs: dur, seed: randomSeed(), options: cleanOpts, prefix });
-    } catch (err) {
-      throw new HttpError(400, err.message);
-    }
+      let plan;
+      try {
+        plan = planDrip({ text: normalized, durationMs: dur, seed: randomSeed(), options: cleanOpts, prefix });
+      } catch (err) {
+        throw new HttpError(400, err.message);
+      }
 
-    const drip = {
-      id: randomId(),
-      title: cleanTitle,
-      text: normalized,
-      prefix,
-      target_type: prepared.targetType,
-      target_doc_id: prepared.targetDocId,
-      target_url: prepared.targetUrl,
-      doc_title: prepared.docTitle,
-      status: startAtMs != null ? 'scheduled' : 'running',
-      duration_ms: dur,
-      active_ms: 0,
-      last_tick_at: startAtMs ?? createdAt,
-      started_at: startAtMs ?? createdAt,
-      start_at: startAtMs,
-      ends_at: estimateEnd(startAtMs ?? createdAt, dur, workWindow),
-      paused_at: null,
-      total_paused_ms: 0,
-      completed_at: null,
-      step_index: 0,
-      step_count: plan.steps.length,
-      words_total: plan.meta.wordCount,
-      words_done: 0,
-      chars_total: plan.meta.charCount,
-      options: cleanOpts,
-      work_window: workWindow ?? null,
-      plan: plan.steps,
-      region_start: prepared.regionStart,
-      base_content: prepared.baseContent,
-      error: null,
-      created_at: createdAt,
-      updated_at: createdAt,
-    };
-    store.createDrip(drip);
-    if (startAtMs != null) addLifecycleEvent(drip.id, 'scheduled', 'Scheduled', createdAt);
-    return store.getDrip(drip.id);
+      const drip = {
+        id: randomId(),
+        title: cleanTitle,
+        text: normalized,
+        prefix,
+        target_type: prepared.targetType,
+        target_doc_id: prepared.targetDocId,
+        target_url: prepared.targetUrl,
+        doc_title: prepared.docTitle,
+        status: startAtMs != null ? 'scheduled' : 'running',
+        duration_ms: dur,
+        active_ms: 0,
+        last_tick_at: startAtMs ?? createdAt,
+        started_at: startAtMs ?? createdAt,
+        start_at: startAtMs,
+        ends_at: estimateEnd(startAtMs ?? createdAt, dur, workWindow),
+        paused_at: null,
+        total_paused_ms: 0,
+        completed_at: null,
+        step_index: 0,
+        step_count: plan.steps.length,
+        words_total: plan.meta.wordCount,
+        words_done: 0,
+        chars_total: plan.meta.charCount,
+        options: cleanOpts,
+        work_window: workWindow ?? null,
+        plan: plan.steps,
+        region_start: prepared.regionStart,
+        base_content: prepared.baseContent,
+        error: null,
+        created_at: createdAt,
+        updated_at: createdAt,
+      };
+      store.createDrip(drip);
+      if (startAtMs != null) addLifecycleEvent(drip.id, 'scheduled', 'Scheduled', createdAt);
+      return store.getDrip(drip.id);
+    });
   }
 
   /* ------------------------------ stepping ------------------------------ */
@@ -380,9 +383,6 @@ export function createEngine({ store, google, now = () => Date.now() }) {
     let failure = null;
 
     while (stepIndex < steps.length && steps[stepIndex].a <= activeMs && executed < MAX_STEPS_PER_TICK) {
-      // Re-check status: the user may have paused/stopped while a Google API call was in flight.
-      const current = store.getDrip(drip.id);
-      if (!current || current.status !== 'running') return;
       const step = steps[stepIndex];
       try {
         await applyStep(drip, step, at);
@@ -394,6 +394,8 @@ export function createEngine({ store, google, now = () => Date.now() }) {
       wordsDone = step.wordsAfter;
       stepIndex++;
       executed++;
+      // Persist progress with every step so a crash mid-tick cannot replay it.
+      store.updateDrip(drip.id, { step_index: stepIndex, words_done: wordsDone, updated_at: at });
     }
 
     if (failure) {
@@ -408,6 +410,7 @@ export function createEngine({ store, google, now = () => Date.now() }) {
         updated_at: at,
       });
       store.addEvent(drip.id, { ts: at, type: 'error', label: `Stopped with an error: ${message}`, words: wordsDone, chars: 0, op: null });
+      endCache.delete(drip.id);
       return;
     }
 
@@ -475,8 +478,16 @@ export function createEngine({ store, google, now = () => Date.now() }) {
 
   function start(intervalMs = TICK_INTERVAL_MS) {
     if (timer) return;
+    let busy = false;
     timer = setInterval(() => {
-      tick().catch((err) => console.error('[opendrip] tick failed:', err));
+      // Skip this beat if the previous tick is still running or queued.
+      if (busy) return;
+      busy = true;
+      tick()
+        .catch((err) => console.error('[opendrip] tick failed:', err))
+        .finally(() => {
+          busy = false;
+        });
     }, intervalMs);
   }
 
@@ -488,69 +499,77 @@ export function createEngine({ store, google, now = () => Date.now() }) {
   /* ----------------------------- lifecycle ------------------------------ */
 
   function pause(id) {
-    const drip = requireDrip(id);
-    if (drip.status !== 'running') throw new HttpError(409, `Only a running drip can be paused (this one is ${drip.status}).`);
-    const at = now();
-    store.updateDrip(id, { status: 'paused', paused_at: at, last_tick_at: at, updated_at: at });
-    addLifecycleEvent(id, 'paused', 'Paused', at);
-    endCache.delete(id);
-    return store.getDrip(id);
+    return serialize(() => {
+      const drip = requireDrip(id);
+      if (drip.status !== 'running') throw new HttpError(409, `Only a running drip can be paused (this one is ${drip.status}).`);
+      const at = now();
+      store.updateDrip(id, { status: 'paused', paused_at: at, last_tick_at: at, updated_at: at });
+      addLifecycleEvent(id, 'paused', 'Paused', at);
+      endCache.delete(id);
+      return store.getDrip(id);
+    });
   }
 
   function resume(id) {
-    const drip = requireDrip(id);
-    if (drip.status !== 'paused' && drip.status !== 'error') {
-      throw new HttpError(409, `Only a paused or errored drip can be resumed (this one is ${drip.status}).`);
-    }
-    if (drip.status === 'error' && drip.target_type === 'google' && !google.isConnected()) {
-      throw new HttpError(401, 'Reconnect Google in Settings, then resume the drip.', 'not_connected');
-    }
-    const at = now();
-    const pausedFor = drip.status === 'paused' && drip.paused_at ? Math.max(0, at - drip.paused_at) : 0;
-    const remaining = Math.max(0, drip.duration_ms - drip.active_ms);
-    store.updateDrip(id, {
-      status: 'running',
-      paused_at: null,
-      last_tick_at: at,
-      total_paused_ms: drip.total_paused_ms + pausedFor,
-      error: null,
-      ends_at: estimateEnd(at, remaining, drip.work_window),
-      updated_at: at,
+    return serialize(() => {
+      const drip = requireDrip(id);
+      if (drip.status !== 'paused' && drip.status !== 'error') {
+        throw new HttpError(409, `Only a paused or errored drip can be resumed (this one is ${drip.status}).`);
+      }
+      if (drip.status === 'error' && drip.target_type === 'google' && !google.isConnected()) {
+        throw new HttpError(401, 'Reconnect Google in Settings, then resume the drip.', 'not_connected');
+      }
+      const at = now();
+      const pausedFor = drip.status === 'paused' && drip.paused_at ? Math.max(0, at - drip.paused_at) : 0;
+      const remaining = Math.max(0, drip.duration_ms - drip.active_ms);
+      store.updateDrip(id, {
+        status: 'running',
+        paused_at: null,
+        last_tick_at: at,
+        total_paused_ms: drip.total_paused_ms + pausedFor,
+        error: null,
+        ends_at: estimateEnd(at, remaining, drip.work_window),
+        updated_at: at,
+      });
+      addLifecycleEvent(id, 'resumed', 'Resumed', at);
+      endCache.delete(id);
+      return store.getDrip(id);
     });
-    addLifecycleEvent(id, 'resumed', 'Resumed', at);
-    endCache.delete(id);
-    return store.getDrip(id);
   }
 
   function startNow(id) {
-    const drip = requireDrip(id);
-    if (drip.status !== 'scheduled') {
-      throw new HttpError(409, `Only a scheduled drip can be started now (this one is ${drip.status}).`);
-    }
-    const at = now();
-    activateScheduled(drip, at, 'Started now');
-    return store.getDrip(id);
+    return serialize(() => {
+      const drip = requireDrip(id);
+      if (drip.status !== 'scheduled') {
+        throw new HttpError(409, `Only a scheduled drip can be started now (this one is ${drip.status}).`);
+      }
+      const at = now();
+      activateScheduled(drip, at, 'Started now');
+      return store.getDrip(id);
+    });
   }
 
   function stopDrip(id) {
-    const drip = requireDrip(id);
-    if (!['running', 'paused', 'error', 'scheduled'].includes(drip.status)) {
-      throw new HttpError(409, `This drip is already ${drip.status}.`);
-    }
-    const at = now();
-    const wasScheduled = drip.status === 'scheduled';
-    store.updateDrip(id, {
-      status: 'stopped',
-      completed_at: at,
-      ends_at: at,
-      paused_at: null,
-      start_at: null,
-      last_tick_at: at,
-      updated_at: at,
+    return serialize(() => {
+      const drip = requireDrip(id);
+      if (!['running', 'paused', 'error', 'scheduled'].includes(drip.status)) {
+        throw new HttpError(409, `This drip is already ${drip.status}.`);
+      }
+      const at = now();
+      const wasScheduled = drip.status === 'scheduled';
+      store.updateDrip(id, {
+        status: 'stopped',
+        completed_at: at,
+        ends_at: at,
+        paused_at: null,
+        start_at: null,
+        last_tick_at: at,
+        updated_at: at,
+      });
+      addLifecycleEvent(id, 'stopped', wasScheduled ? 'Cancelled' : 'Stopped', at);
+      endCache.delete(id);
+      return store.getDrip(id);
     });
-    addLifecycleEvent(id, 'stopped', wasScheduled ? 'Cancelled' : 'Stopped', at);
-    endCache.delete(id);
-    return store.getDrip(id);
   }
 
   /** Write every remaining step immediately, then complete the drip. */
@@ -576,6 +595,7 @@ export function createEngine({ store, google, now = () => Date.now() }) {
           store.addEvent(drip.id, eventForStep(drip, step, stepIndex, at));
           wordsDone = step.wordsAfter;
           stepIndex++;
+          store.updateDrip(drip.id, { step_index: stepIndex, words_done: wordsDone, updated_at: at });
         }
       } catch (err) {
         const message = err?.message || 'Unknown error';
@@ -619,12 +639,14 @@ export function createEngine({ store, google, now = () => Date.now() }) {
   }
 
   function deleteDrip(id) {
-    const drip = requireDrip(id);
-    if (ACTIVE_STATUSES.has(drip.status)) {
-      throw new HttpError(409, 'Stop the drip before deleting it.');
-    }
-    store.deleteDrip(id);
-    endCache.delete(id);
+    return serialize(() => {
+      const drip = requireDrip(id);
+      if (ACTIVE_STATUSES.has(drip.status)) {
+        throw new HttpError(409, 'Stop the drip before deleting it.');
+      }
+      store.deleteDrip(id);
+      endCache.delete(id);
+    });
   }
 
   return {

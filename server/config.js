@@ -38,25 +38,35 @@ export function readVersion() {
 
 /** Platform-appropriate per-user data directory for the standalone binary. */
 export function defaultDataDir(env = process.env, platform = process.platform) {
-  const home = env.HOME || env.USERPROFILE || os.homedir();
+  const home = String(env.HOME || env.USERPROFILE || '').trim() || os.homedir();
   if (platform === 'win32') {
-    return path.join(env.APPDATA || path.join(home, 'AppData', 'Roaming'), 'OpenDrip');
+    return path.join(String(env.APPDATA || '').trim() || path.join(home, 'AppData', 'Roaming'), 'OpenDrip');
   }
   if (platform === 'darwin') {
     return path.join(home, 'Library', 'Application Support', 'OpenDrip');
   }
-  return path.join(env.XDG_DATA_HOME || path.join(home, '.local', 'share'), 'opendrip');
+  return path.join(String(env.XDG_DATA_HOME || '').trim() || path.join(home, '.local', 'share'), 'opendrip');
+}
+
+function parsePort(raw) {
+  const text = raw == null ? '' : String(raw).trim();
+  if (!text) return 8787;
+  const port = Number(text);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error(`PORT must be a whole number between 1 and 65535 (got "${text}").`);
+  }
+  return port;
 }
 
 export function loadConfig(env = process.env) {
-  const portNum = Number(env.PORT || 8787);
-  const port = Number.isFinite(portNum) && portNum > 0 ? portNum : 8787;
-  const host = env.HOST || '127.0.0.1';
-  const baseUrl = (env.BASE_URL || `http://localhost:${port}`).replace(/\/+$/, '');
+  const port = parsePort(env.PORT);
+  let host = String(env.HOST ?? '').trim() || '127.0.0.1';
+  if (host.startsWith('[') && host.endsWith(']')) host = host.slice(1, -1);
+  const baseUrl = (String(env.BASE_URL ?? '').trim() || `http://localhost:${port}`).replace(/\/+$/, '') || `http://localhost:${port}`;
   const sea = isSeaMode();
-  const rawDataDir = env.OPENDRIP_DATA_DIR || (sea ? defaultDataDir(env) : path.join(ROOT_DIR, 'data'));
+  const rawDataDir = String(env.OPENDRIP_DATA_DIR ?? '').trim() || (sea ? defaultDataDir(env) : path.join(ROOT_DIR, 'data'));
   const dataDir = path.resolve(rawDataDir);
-  const redirectUri = (env.GOOGLE_REDIRECT_URI || `${baseUrl}/api/auth/google/callback`).trim();
+  const redirectUri = String(env.GOOGLE_REDIRECT_URI ?? '').trim() || `${baseUrl}/api/auth/google/callback`;
   return {
     version: readVersion(),
     port,

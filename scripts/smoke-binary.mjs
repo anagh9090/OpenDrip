@@ -70,6 +70,15 @@ async function main() {
   const guide = run(['guide']);
   assert(guide.status === 0 && /WHEN TO USE IT/.test(guide.stdout) && /USE IT HONESTLY/.test(guide.stdout), 'guide output incomplete');
 
+  const serveHelp = run(['help', 'serve']);
+  assert(serveHelp.status === 0 && /alias: serve/.test(serveHelp.stdout), 'help serve should show the start help page');
+
+  const badPort = run(['--port', 'not-a-port']);
+  assert(badPort.status === 1 && /Invalid port/.test(badPort.stderr), 'invalid --port should exit 1 with a clear message');
+
+  const badHost = run(['--host', 'bad/host']);
+  assert(badHost.status === 1 && /Invalid host/.test(badHost.stderr), 'invalid --host should exit 1 with a clear message');
+
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'opendrip-smoke-'));
   const port = await freePort();
   const env = { ...process.env, NO_COLOR: '1', OPENDRIP_NO_OPEN: '1' };
@@ -108,6 +117,10 @@ async function main() {
     }
     const csp = (await fetch(`${base}/app`)).headers.get('content-security-policy') || '';
     assert(csp.includes("script-src 'self'"), 'CSP header missing on /app');
+
+    // A second launch against the same instance and data folder just reuses it.
+    const second = run(['--port', String(port), '--data-dir', dataDir, '--no-open'], { env });
+    assert(second.status === 0 && /already running/.test(second.stdout), `second launch should reuse the running instance:\n${second.stdout}\n${second.stderr}`);
 
     // Create a local drip, poll it, then finish it instantly and verify the doc.
     const created = await fetch(`${base}/api/drips`, {

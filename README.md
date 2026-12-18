@@ -41,7 +41,7 @@ chmod +x opendrip-macos-arm64
 .\opendrip-windows-x64.exe
 ```
 
-That's the whole setup. On first run OpenDrip prints a short **what / why / how** guide, starts the server, and opens the dashboard in your browser (http://localhost:8787/app). If port 8787 is busy it finds the next free port automatically; if an OpenDrip instance is already running there, it just opens that one. If you download the binary with a browser on macOS, Gatekeeper may ask you to confirm once — or run `xattr -d com.apple.quarantine ./opendrip-macos-arm64`.
+That's the whole setup. On first run OpenDrip prints a short **what / when / why / how** guide, starts the server, and opens the dashboard in your browser (http://localhost:8787/app). If port 8787 is busy it finds the next free port automatically. If an OpenDrip instance with the same data folder is already running there, it just opens that one (with a different data folder it asks you to choose another port). If you download the binary with a browser on macOS, Gatekeeper may ask you to confirm once — or run `xattr -d com.apple.quarantine ./opendrip-macos-arm64`.
 
 > Running from source? The executable is optional — see [Quick start](#quick-start-from-source).
 
@@ -59,7 +59,7 @@ opendrip help            Show all commands and flags
 
 | Flag | Description |
 | --- | --- |
-| `--port`, `-p <n>` | Port to listen on (default `8787`). Fails instead of auto-incrementing when set explicitly. |
+| `--port`, `-p <n>` | Port to listen on (default `8787`). When set explicitly (flag or `PORT`), fails instead of auto-incrementing if another app holds the port. |
 | `--host <addr>` | Interface to bind (default `127.0.0.1`). |
 | `--data-dir <path>` | Folder for `opendrip.db` (default: OS user-data folder in binary mode, `./data` from source). |
 | `--no-open` | Do not open a browser. Also respected via `OPENDRIP_NO_OPEN=1`. |
@@ -68,7 +68,7 @@ opendrip help            Show all commands and flags
 
 Colored output is disabled automatically when piped, or with `NO_COLOR=1`. Press `Ctrl+C` to stop the server cleanly.
 
-**Where does the executable keep my data?** Without `--data-dir` or `OPENDRIP_DATA_DIR`, it uses your OS user-data folder: `~/.local/share/opendrip` on Linux (`$XDG_DATA_HOME/opendrip`), `~/Library/Application Support/OpenDrip` on macOS, `%APPDATA%\OpenDrip` on Windows. Settings → Server shows the exact path. A `.env` file is loaded automatically from the current folder, the executable's folder, or the data folder.
+**Where does the executable keep my data?** Without `--data-dir` or `OPENDRIP_DATA_DIR`, it uses your OS user-data folder: `~/.local/share/opendrip` on Linux (`$XDG_DATA_HOME/opendrip`), `~/Library/Application Support/OpenDrip` on macOS, `%APPDATA%\OpenDrip` on Windows. Settings → Server shows the exact path. A `.env` file is loaded automatically from the current folder, the executable's folder, or the data folder. Only one OpenDrip process can use a data folder at a time (it holds an `opendrip.lock` file); a second process on another port is told to use the running instance or a different folder.
 
 ---
 
@@ -145,14 +145,14 @@ Everything is optional. Copy `.env.example` to `.env` (loaded automatically on s
 | `PORT` | `8787` | HTTP port. |
 | `HOST` | `127.0.0.1` | Interface to bind. Keep it on loopback unless you put an authenticating proxy in front. |
 | `BASE_URL` | `http://localhost:8787` | Public origin of your instance. Used to build the Google OAuth redirect URI. |
-| `OPENDRIP_DATA_DIR` | `./data` (source) · OS user-data folder (binary) | Directory holding `opendrip.db` (SQLite, mode `0600`). |
+| `OPENDRIP_DATA_DIR` | `./data` (source) · OS user-data folder (binary) | Directory holding `opendrip.db` (SQLite, mode `0600`) and its lock file. |
 | `GOOGLE_CLIENT_ID` | — | Google OAuth client ID. Enables the Google Docs options when set with the secret. |
 | `GOOGLE_CLIENT_SECRET` | — | Google OAuth client secret. |
 | `GOOGLE_REDIRECT_URI` | `${BASE_URL}/api/auth/google/callback` | Override only if your callback URL differs from the default. |
 
 Docker Compose overrides `HOST` to `0.0.0.0` and `OPENDRIP_DATA_DIR` to `/data` inside the container.
 
-Command-line flags (`--port`, `--host`, `--data-dir`) override the environment for that run. A `.env` file is loaded from the current directory, the executable's directory (binary mode) or the project root (source mode), and the data directory.
+Command-line flags (`--port`, `--host`, `--data-dir`) override the environment for that run. A `.env` file is loaded from the current directory, the executable's directory (binary mode) or the project root (source mode), and the data directory. Values already set in your shell win; among `.env` files, the current directory wins, then the executable/project folder, then the data folder. An invalid `PORT` (anything other than a whole number from 1 to 65535) stops startup with a clear error.
 
 ---
 
@@ -248,10 +248,10 @@ test/                       node:test suites (planner, work clock, engine, API)
 
 `planDrip()` turns a draft and a duration into an ordered list of steps over **active writing time**: `{ a, op: 'insert' | 'delete', at, text | len, kind, wordsAfter }`. Given the same seed and inputs it is deterministic. Each step is one of:
 
-- `text` — type the next word or chunk (chunk sizes follow a natural rhythm; word-by-word mode uses single words),
-- `typo` → `backspace` → `fix` — insert a plausible slip, delete it, and type the correct word,
-- `revise-delete` → (`revise-typo` → `revise-backspace`) → `revise-insert` — the end-of-session revision sweep removes and retypes a few words near the end,
-- a leading prefix when continuing an existing document: `\n` if the document already ends with a newline, otherwise `\n\n`.
+- `text` — type the next word or chunk (chunk sizes follow a natural rhythm; word-by-word mode uses single words).
+- `typo` → `backspace` → `fix` — insert a plausible slip, delete it, and type the correct word.
+- `revise-delete` → (`revise-typo` → `revise-backspace`) → `revise-insert` — the end-of-session revision sweep removes and retypes a few words near the end.
+- A leading prefix when continuing an existing document: `\n` if the document already ends with a newline, otherwise `\n\n`.
 
 Replaying every operation against the base document yields **exactly** the original draft (or base + prefix + draft for existing documents). Typos and revisions are net-zero by construction.
 

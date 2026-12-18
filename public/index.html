@@ -236,7 +236,7 @@
           </article>
           <article class="feature-card">
             <span class="feature-icon">
-              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7V5h16v2M12 5v14M9 19h6"/><path d="M17.5 15.5l2 2 3-3.5" transform="translate(-1 1)"/></svg>
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7V5h16v2M12 5v14M9 19h6"/><path d="M16.5 16.5l2 2 3-3.5"/></svg>
             </span>
             <h3>Typos &amp; fixes</h3>
             <p>Plausible slips — a swapped pair of letters, a doubled key — get backspaced and corrected a beat later. Your final text is always exactly your draft.</p>
@@ -284,7 +284,7 @@
           <li class="step">
             <span class="step-num">2</span>
             <h3>Pick a duration</h3>
-            <p>From 30 minutes to a full week, or any custom window. The same draft simply spreads across more or less time.</p>
+            <p>From 1 minute to 30 days — choose a preset like 30 minutes, an hour or a week, or any custom duration. The same draft simply spreads across more or less time.</p>
           </li>
           <li class="step">
             <span class="step-num">3</span>
@@ -330,19 +330,18 @@ npm start
               <pre><code><span class="c-comment"># Requires Node.js 22.13 or newer — nothing else</span>
 <span class="c-prompt">$</span> cd OpenDrip
 <span class="c-prompt">$</span> npm start
-<span class="c-ok">✓</span> OpenDrip is dripping on <span class="c-accent">http://localhost:8787</span></code></pre>
+<span class="c-ok">✓</span> OpenDrip is running on <span class="c-accent">http://localhost:8787/app</span></code></pre>
             </div>
             <div class="code-card">
               <div class="code-card-head">
                 <span class="code-dots" aria-hidden="true"><i></i><i></i><i></i></span>
                 <span class="code-title">single executable — no install</span>
-                <button class="code-copy" type="button" data-copy="./opendrip
-# or on Windows: opendrip.exe" aria-label="Copy executable command">Copy</button>
+                <button class="code-copy" type="button" data-copy="chmod +x opendrip-linux-x64 &amp;&amp; ./opendrip-linux-x64" aria-label="Copy executable command">Copy</button>
               </div>
-              <pre><code><span class="c-comment"># Download the file for your OS from GitHub Releases</span>
-<span class="c-prompt">$</span> chmod +x opendrip &amp;&amp; ./opendrip
-<span class="c-ok">✓</span> Opens the dashboard in your browser — no Node.js needed
-<span class="c-comment"># First time? Run: ./opendrip guide</span></code></pre>
+              <pre><code><span class="c-comment"># Download opendrip-linux-x64 (-macos-arm64, -macos-x64, -windows-x64.exe)</span>
+<span class="c-prompt">$</span> chmod +x opendrip-linux-x64 &amp;&amp; ./opendrip-linux-x64
+<span class="c-ok">✓</span> Dashboard opens in your browser — no Node.js needed
+<span class="c-comment"># First time? Run: ./opendrip-linux-x64 guide</span></code></pre>
             </div>
             <div class="code-card code-card-alt">
               <div class="code-card-head">
@@ -372,7 +371,7 @@ npm start
         <div class="faq-list">
           <details class="faq-item" open>
             <summary>Is OpenDrip really free? <span class="faq-icon" aria-hidden="true"></span></summary>
-            <div class="faq-answer"><p>Yes — MIT licensed, no accounts, no daily word caps, no “Pro” tier. Every feature Dripwriter puts behind a paywall is included: background drips, word-by-word typing, typos and fixes, the revision sweep, custom durations up to a week and beyond, work windows and unlimited active drips. Self-host it for yourself or your friends.</p></div>
+            <div class="faq-answer"><p>Yes — MIT licensed, no accounts, no daily word caps, no “Pro” tier. Every feature Dripwriter puts behind a paywall is included: background drips, word-by-word typing, typos and fixes, the revision sweep, custom durations from a minute to 30 days, work windows and unlimited active drips. Self-host it for yourself or your friends.</p></div>
           </details>
           <details class="faq-item">
             <summary>Do I need a Google account? <span class="faq-icon" aria-hidden="true"></span></summary>
@@ -396,7 +395,7 @@ npm start
           </details>
           <details class="faq-item">
             <summary>How do I run the single-file executable? <span class="faq-icon" aria-hidden="true"></span></summary>
-            <div class="faq-answer"><p>Download the executable for your platform from the GitHub Releases page (Linux x64, macOS Apple Silicon or Intel, Windows x64) and run it — no Node.js install, no <code>npm install</code>. On macOS/Linux make it executable first (<code>chmod +x opendrip</code>). It starts the server, opens the dashboard in your browser, and prints a short what/when/how guide the first time. <code>./opendrip guide</code> explains everything, <code>./opendrip demo</code> creates a sample drip, and <code>./opendrip doctor</code> checks your setup.</p></div>
+            <div class="faq-answer"><p>Download the executable for your platform from the GitHub Releases page (Linux x64, macOS Apple Silicon or Intel, Windows x64) and run it — no Node.js install, no <code>npm install</code>. On macOS/Linux make it executable first (<code>chmod +x opendrip-linux-x64</code>); on Windows run <code>.\opendrip-windows-x64.exe</code>. It starts the server, opens the dashboard in your browser, and prints a short what/when/why/how guide the first time. <code>./opendrip-linux-x64 guide</code> explains everything, <code>./opendrip-linux-x64 demo</code> creates a sample drip, and <code>./opendrip-linux-x64 doctor</code> checks your setup.</p></div>
           </details>
           <details class="faq-item">
             <summary>Where is my data stored? <span class="faq-icon" aria-hidden="true"></span></summary>

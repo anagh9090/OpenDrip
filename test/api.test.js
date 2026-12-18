@@ -176,6 +176,9 @@ test('local documents: create, list, read, export and delete', async () => {
     assert.equal(missing.status, 404);
     assert.equal(missing.json.error, 'Document not found.');
 
+    const badEncoding = await h.request('GET', '/api/docs/%E0%A4%A');
+    assert.equal(badEncoding.status, 400);
+
     // Export a doc that has text by running a drip into it.
     const created = await h.request('POST', '/api/drips', {
       text: DRAFT,
@@ -259,7 +262,8 @@ test('local drip: create, poll incrementally, complete with the exact draft', as
     assert.equal(after.json.baseContent, undefined);
 
     let afterTick = null;
-    for (let i = 0; i < 40; i++) {
+    // Poll until the next step lands (the plan can have long natural pauses).
+    for (let i = 0; i < 240; i++) {
       await h.tick();
       afterTick = await h.request('GET', `/api/drips/${id}?after=${lastId}`);
       if (afterTick.json.events.length) break;
@@ -949,5 +953,38 @@ test('finish now writes every remaining step with typos and revisions, from runn
     assert.equal(status.json.dataDir, h.dir);
   } finally {
     await h.close();
+  }
+});
+
+test('config validates PORT and trims environment values', () => {
+  assert.throws(() => loadConfig({ PORT: '8787.5' }), /PORT must be/);
+  assert.throws(() => loadConfig({ PORT: '70000' }), /PORT must be/);
+  assert.throws(() => loadConfig({ PORT: 'abc' }), /PORT must be/);
+  assert.equal(loadConfig({}).port, 8787);
+  const cfg = loadConfig({ PORT: ' 9000 ', HOST: ' localhost ', OPENDRIP_DATA_DIR: ' /tmp/opendrip-config-test ' });
+  assert.equal(cfg.port, 9000);
+  assert.equal(cfg.host, 'localhost');
+  assert.equal(cfg.dataDir, path.resolve('/tmp/opendrip-config-test'));
+  assert.equal(loadConfig({ HOST: ' [::1] ' }).host, '::1');
+});
+
+test('two servers cannot share one data folder at the same time', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'opendrip-lock-'));
+  try {
+    const config = loadConfig({ OPENDRIP_DATA_DIR: dir });
+    const first = createApp({ config });
+    assert.throws(() => createApp({ config }), (err) => err.code === 'OPENDRIP_IN_USE' && err.pid === process.pid);
+    await first.close();
+    const second = createApp({ config });
+    await second.close();
+    // Stale lock left by a dead process is reclaimed.
+    fs.writeFileSync(
+      path.join(dir, 'opendrip.lock'),
+      JSON.stringify({ pid: 999999, host: os.hostname(), token: 'stale', startedAt: 0 }),
+    );
+    const third = createApp({ config });
+    await third.close();
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });

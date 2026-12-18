@@ -97,6 +97,14 @@ async function readJsonBody(req) {
   return parsed;
 }
 
+function decodeParam(raw) {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    throw new HttpError(400, 'Invalid URL encoding in the request path.');
+  }
+}
+
 function parseOptions(raw) {
   const input = raw && typeof raw === 'object' ? raw : {};
   const opts = {
@@ -178,7 +186,7 @@ export function createApp({ config, now = () => Date.now() }) {
     if (!rel.split('/').includes('..')) {
       const embedded = getEmbeddedAsset(rel);
       if (embedded) {
-        sendBuffer(embedded.body, path.extname(rel).toLowerCase());
+        sendBuffer(embedded, path.extname(rel).toLowerCase());
         return;
       }
     }
@@ -313,12 +321,12 @@ export function createApp({ config, now = () => Date.now() }) {
 
     let m = /^\/api\/docs\/([^/]+)$/.exec(pathname);
     if (m && method === 'GET') {
-      const doc = store.getDoc(decodeURIComponent(m[1]));
+      const doc = store.getDoc(decodeParam(m[1]));
       if (!doc) throw new HttpError(404, 'Document not found.');
       return sendJson(res, 200, { doc: { id: doc.id, title: doc.title, content: doc.content, words: countWords(doc.content), createdAt: doc.created_at, updatedAt: doc.updated_at } });
     }
     if (m && method === 'DELETE') {
-      const id = decodeURIComponent(m[1]);
+      const id = decodeParam(m[1]);
       const doc = store.getDoc(id);
       if (!doc) throw new HttpError(404, 'Document not found.');
       const busy = store.listDripsByTarget('local', id).some((d) => d.status === 'running' || d.status === 'paused' || d.status === 'scheduled');
@@ -329,7 +337,7 @@ export function createApp({ config, now = () => Date.now() }) {
 
     m = /^\/api\/docs\/([^/]+)\/export$/.exec(pathname);
     if (m && method === 'GET') {
-      const doc = store.getDoc(decodeURIComponent(m[1]));
+      const doc = store.getDoc(decodeParam(m[1]));
       if (!doc) throw new HttpError(404, 'Document not found.');
       const filename = `${slugifyFilename(doc.title)}.txt`;
       const ascii = filename.replace(/[^\x20-\x7e]/g, '_').replace(/"/g, '');
@@ -364,25 +372,25 @@ export function createApp({ config, now = () => Date.now() }) {
 
     m = /^\/api\/drips\/([^/]+)$/.exec(pathname);
     if (m && method === 'GET') {
-      const id = decodeURIComponent(m[1]);
+      const id = decodeParam(m[1]);
       return sendJson(res, 200, engine.getDripDetail(id, query.get('after')));
     }
     if (m && method === 'DELETE') {
-      engine.deleteDrip(decodeURIComponent(m[1]));
+      await engine.deleteDrip(decodeParam(m[1]));
       return sendJson(res, 200, { ok: true });
     }
 
     m = /^\/api\/drips\/([^/]+)\/(pause|resume|stop|start-now|finish)$/.exec(pathname);
     if (m && method === 'POST') {
-      const id = decodeURIComponent(m[1]);
+      const id = decodeParam(m[1]);
       const action = m[2];
-      if (action === 'pause') engine.pause(id);
-      else if (action === 'resume') engine.resume(id);
-      else if (action === 'start-now') engine.startNow(id);
+      if (action === 'pause') await engine.pause(id);
+      else if (action === 'resume') await engine.resume(id);
+      else if (action === 'start-now') await engine.startNow(id);
       else if (action === 'finish') {
         const done = await engine.finish(id);
         if (!done) throw new HttpError(409, 'The drip was stopped before it could finish.');
-      } else engine.stop(id);
+      } else await engine.stop(id);
       return sendJson(res, 200, { drip: engine.getDrip(id) });
     }
 
@@ -390,7 +398,14 @@ export function createApp({ config, now = () => Date.now() }) {
   }
 
   const server = http.createServer((req, res) => {
-    const url = new URL(req.url || '/', 'http://localhost');
+    let url;
+    try {
+      url = new URL(req.url || '/', 'http://localhost');
+    } catch {
+      res.writeHead(400, { ...SECURITY_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Bad request');
+      return;
+    }
     const pathname = url.pathname;
     if (pathname.startsWith('/api/')) {
       handleApi(req, res, url).catch((err) => {
