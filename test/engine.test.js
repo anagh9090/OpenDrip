@@ -170,7 +170,10 @@ test('local drip: text lands gradually and finishes with the exact draft', async
     const mid = engine.getDrip(drip.id);
     assert.ok(mid.progress > 0.4 && mid.progress < 0.75, `progress was ${mid.progress}`);
     assert.ok(doc.content.length > 0 && doc.content.length < DRAFT.length);
-    assert.ok(DRAFT.startsWith(doc.content), 'partial text must be a prefix of the draft');
+    // A typo may be mid-flight, so the document is not always a plain prefix.
+    // Whatever landed must still be exactly the replayed event history.
+    const midDetail = engine.getDripDetail(drip.id);
+    assert.equal(replay(midDetail.baseContent, midDetail.events), doc.content);
 
     // Finish.
     await runUntilDone(engine, h.clock, 60_000);
@@ -300,7 +303,9 @@ test('stop halts the drip and leaves partial text in place', async () => {
     await runFor(engine, h.clock, 60_000);
     assert.equal(engine.getDrip(drip.id).status, 'stopped');
     assert.equal(h.store.getDoc(drip.target_doc_id).content, partial);
-    assert.ok(DRAFT.startsWith(partial));
+    // Stopping mid-typo keeps the typo text; replay must match what was left.
+    const detail = engine.getDripDetail(drip.id);
+    assert.equal(replay(detail.baseContent, detail.events), partial);
     await assert.rejects(() => engine.pause(drip.id), (err) => err.status === 409);
   } finally {
     h.cleanup();
