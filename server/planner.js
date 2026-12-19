@@ -14,9 +14,19 @@
  * region is exactly `prefix + text`.
  */
 
+import {
+  countChars,
+  countWords,
+  hasWordContent,
+  splitGraphemes,
+  splitWordRun,
+} from './util.js';
+
 export const MIN_DURATION_MS = 60_000;
 export const MAX_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
 export const MIN_GAP_MS = 180;
+/** Upper bound on steps in one plan so even book-length drafts stay quick. */
+const MAX_PLAN_STEPS = 20_000;
 
 export const DEFAULT_OPTIONS = Object.freeze({
   wordByWord: false,
@@ -50,49 +60,73 @@ export function mulberry32(seed) {
 /* Tokenizing                                                          */
 /* ------------------------------------------------------------------ */
 
-function makeToken(word, ws) {
-  const text = word + ws;
-  const lineBreaks = (ws.match(/\n/g) || []).length;
-  const endsLine = lineBreaks > 0;
-  const endsParagraph = lineBreaks >= 2;
-  const endsSentence =
-    endsParagraph || endsLine || /[.!?…]["'”’)\]]*$/.test(word);
-  return { word, ws, text, endsSentence, endsParagraph, endsLine };
+/** Closing punctuation allowed after a sentence-ending mark. */
+const SENTENCE_END_RE = /[.!?…。！？｡।॥؟۔።፧]["'”’»)\]）】」』]*$/u;
+
+function refreshToken(tok) {
+  const lineBreaks = (tok.ws.match(/\n/g) || []).length;
+  tok.endsLine = lineBreaks > 0;
+  tok.endsParagraph = lineBreaks >= 2;
+  tok.endsSentence = tok.endsParagraph || tok.endsLine || SENTENCE_END_RE.test(tok.word);
+}
+
+function makeToken(word, ws, lead = '') {
+  const tok = {
+    word,
+    ws,
+    lead,
+    text: lead + word + ws,
+    words: hasWordContent(word) ? 1 : 0,
+    endsSentence: false,
+    endsParagraph: false,
+    endsLine: false,
+  };
+  refreshToken(tok);
+  return tok;
 }
 
 /**
  * Split text into tokens that each hold one word plus its trailing whitespace.
- * Leading whitespace is attached to the first word; whitespace-only text
- * yields a single whitespace token. Joining token.text always reproduces text.
+ * Leading whitespace is attached to the first token; whitespace-only text
+ * yields a single whitespace token. Space-separated scripts stay whole;
+ * Han/Kana characters and emoji are split into one token per grapheme, with
+ * punctuation kept beside its neighbour. Joining token.text always reproduces
+ * text exactly.
  */
 export function tokenize(text) {
-  const raw = text.match(/\s+|\S+\s*/g) ?? [];
+  const raw = String(text).match(/\s+|\S+/g) ?? [];
   const tokens = [];
-  let lead = '';
+  let pending = '';
   for (const part of raw) {
     if (/^\s+$/.test(part)) {
-      // Only leading whitespace ends up here: \S+\s* consumes trailing spaces.
-      lead += part;
+      pending += part;
       continue;
     }
-    const m = /^(\S+)(\s*)$/.exec(part);
-    const tok = makeToken(m[1], m[2]);
-    tok.lead = lead;
-    tok.text = lead + tok.text;
-    tokens.push(tok);
-    lead = '';
+    const pieces = splitWordRun(part);
+    for (let i = 0; i < pieces.length; i++) {
+      if (!tokens.length) {
+        tokens.push(makeToken(pieces[i], '', pending));
+        pending = '';
+        continue;
+      }
+      if (i === 0 && pending) {
+        const prev = tokens[tokens.length - 1];
+        prev.ws += pending;
+        prev.text = prev.lead + prev.word + prev.ws;
+        refreshToken(prev);
+        pending = '';
+      }
+      tokens.push(makeToken(pieces[i], '', ''));
+    }
   }
-  if (lead) {
+  if (pending) {
     if (tokens.length) {
       const last = tokens[tokens.length - 1];
-      last.ws += lead;
+      last.ws += pending;
       last.text = last.lead + last.word + last.ws;
-      const lineBreaks = (last.ws.match(/\n/g) || []).length;
-      last.endsLine = lineBreaks > 0;
-      last.endsParagraph = lineBreaks >= 2;
-      last.endsSentence = last.endsParagraph || last.endsLine || /[.!?…]["'”’)\]]*$/.test(last.word);
+      refreshToken(last);
     } else {
-      tokens.push({ word: '', ws: lead, lead: '', text: lead, endsSentence: false, endsParagraph: false, endsLine: false });
+      tokens.push({ word: '', ws: pending, lead: '', text: pending, words: 0, endsSentence: false, endsParagraph: false, endsLine: false });
     }
   }
   return tokens;
@@ -100,7 +134,7 @@ export function tokenize(text) {
 
 /**
  * Group tokens into typing units.
- *  - chunkMode=false: one unit per word (word-by-word playback).
+ *  - chunkMode=false: one unit per token (word-by-word playback).
  *  - chunkMode=true: short natural bursts of up to `maxWords` words, always
  *    breaking at sentence/paragraph boundaries and sometimes earlier.
  */
@@ -110,11 +144,11 @@ export function buildUnits(tokens, { chunkMode, maxWords, rng }) {
     for (const tok of tokens) {
       units.push({
         text: tok.text,
-        words: tok.word ? 1 : 0,
+        words: tok.words,
         endsSentence: tok.endsSentence,
         endsParagraph: tok.endsParagraph,
         endsLine: tok.endsLine,
-        wordSpans: tok.word ? [{ offset: 0, word: tok.word }] : [],
+        wordSpans: tok.words ? [{ offset: tok.lead.length, word: tok.word }] : [],
       });
     }
     return units;
@@ -130,9 +164,9 @@ export function buildUnits(tokens, { chunkMode, maxWords, rng }) {
     if (!cur) {
       cur = { text: '', words: 0, endsSentence: false, endsParagraph: false, endsLine: false, wordSpans: [] };
     }
-    if (tok.word) {
-      cur.wordSpans.push({ offset: cur.text.length, word: tok.word });
-      cur.words += 1;
+    if (tok.words) {
+      cur.wordSpans.push({ offset: cur.text.length + tok.lead.length, word: tok.word });
+      cur.words += tok.words;
     }
     cur.text += tok.text;
     cur.endsSentence = tok.endsSentence;
@@ -141,7 +175,7 @@ export function buildUnits(tokens, { chunkMode, maxWords, rng }) {
     let close = false;
     if (tok.endsSentence || tok.endsParagraph || tok.endsLine) close = true;
     else if (cur.words >= maxWords) close = true;
-    else if (cur.words >= 3 && rng() < 0.26) close = true;
+    else if (maxWords <= 5 && cur.words >= 3 && rng() < 0.26) close = true;
     if (close) flush();
   }
   flush();
@@ -158,22 +192,33 @@ const NEIGHBORS = {
   u: 'i', v: 'c', w: 'q', x: 'z', y: 't', z: 'x',
 };
 
-/** Produce a plausible misspelling of `word` (never equal to the original). */
+/** Number of Unicode letters in a word (a conjunct cluster can hold several). */
+function letterCount(word) {
+  return (String(word).match(/\p{L}/gu) || []).length;
+}
+
+/**
+ * Produce a plausible misspelling of `word` (never equal to the original).
+ * Works on grapheme clusters so accents, Indic vowel signs and other
+ * combining marks are never torn off or corrupted. Keyboard-neighbour
+ * substitutions apply to Latin letters; every script can swap, double or
+ * drop a letter cluster.
+ */
 export function makeTypo(word, rng) {
-  const letters = [...word];
-  const alphaIdx = [];
-  for (let i = 0; i < letters.length; i++) if (/[A-Za-z]/.test(letters[i])) alphaIdx.push(i);
-  if (alphaIdx.length < 4) return null;
+  const clusters = splitGraphemes(word);
+  const letterIdx = [];
+  for (let i = 0; i < clusters.length; i++) if (/\p{L}/u.test(clusters[i])) letterIdx.push(i);
+  if (letterCount(word) < 4 || letterIdx.length < 2) return null;
   const modes = ['swap', 'double', 'drop', 'key'];
-  for (let attempt = 0; attempt < 8; attempt++) {
+  for (let attempt = 0; attempt < 12; attempt++) {
     const mode = modes[Math.floor(rng() * modes.length)];
-    const copy = letters.slice();
+    const copy = clusters.slice();
     if (mode === 'swap') {
       const candidates = [];
       for (let i = 0; i < copy.length - 1; i++) {
         if (
-          /[A-Za-z]/.test(copy[i]) &&
-          /[A-Za-z]/.test(copy[i + 1]) &&
+          /\p{L}/u.test(copy[i]) &&
+          /\p{L}/u.test(copy[i + 1]) &&
           copy[i].toLowerCase() !== copy[i + 1].toLowerCase()
         ) {
           candidates.push(i);
@@ -183,14 +228,14 @@ export function makeTypo(word, rng) {
       const i = candidates[Math.floor(rng() * candidates.length)];
       [copy[i], copy[i + 1]] = [copy[i + 1], copy[i]];
     } else if (mode === 'double') {
-      const i = alphaIdx[Math.floor(rng() * alphaIdx.length)];
+      const i = letterIdx[Math.floor(rng() * letterIdx.length)];
       copy.splice(i, 0, copy[i]);
     } else if (mode === 'drop') {
-      if (alphaIdx.length <= 4) continue;
-      const i = alphaIdx[Math.floor(rng() * alphaIdx.length)];
+      if (letterIdx.length <= 2) continue;
+      const i = letterIdx[Math.floor(rng() * letterIdx.length)];
       copy.splice(i, 1);
     } else {
-      const i = alphaIdx[Math.floor(rng() * alphaIdx.length)];
+      const i = letterIdx[Math.floor(rng() * letterIdx.length)];
       const lower = copy[i].toLowerCase();
       const nb = NEIGHBORS[lower];
       if (!nb) continue;
@@ -233,11 +278,6 @@ export function distribute(weights, totalMs, minGap) {
   return weights.map((w) => minGap + (flex * Math.max(0, w)) / sum);
 }
 
-function countWordsIn(text) {
-  const m = String(text).match(/\S+/g);
-  return m ? m.length : 0;
-}
-
 /* ------------------------------------------------------------------ */
 /* Actions                                                             */
 /* ------------------------------------------------------------------ */
@@ -257,7 +297,7 @@ function buildActions(units, { rng, typos, revisionSweep, prefix, normalized, wo
     const eligible = [];
     for (let i = 1; i < units.length; i++) {
       const u = units[i];
-      if (u.words > 0 && u.wordSpans.some((w) => (w.word.match(/[A-Za-z]/g) || []).length >= 4)) eligible.push(i);
+      if (u.words > 0 && u.wordSpans.some((w) => letterCount(w.word) >= 4)) eligible.push(i);
     }
     if (eligible.length) forcedTypoIndex = eligible[Math.floor(rng() * eligible.length)];
   }
@@ -273,7 +313,7 @@ function buildActions(units, { rng, typos, revisionSweep, prefix, normalized, wo
     if (typos && !first && unit.words > 0) {
       const prob = chunkMode ? 0.075 : 0.02;
       if (i === forcedTypoIndex || rng() < prob) {
-        const candidates = unit.wordSpans.filter((w) => (w.word.match(/[A-Za-z]/g) || []).length >= 4);
+        const candidates = unit.wordSpans.filter((w) => letterCount(w.word) >= 4);
         if (candidates.length) {
           const pick = candidates[Math.floor(rng() * candidates.length)];
           const typoWord = makeTypo(pick.word, rng);
@@ -286,7 +326,7 @@ function buildActions(units, { rng, typos, revisionSweep, prefix, normalized, wo
       const { pick, typoWord } = typoPlan;
       const before = unit.text.slice(0, pick.offset);
       const after = unit.text.slice(pick.offset + pick.word.length);
-      const beforeWords = countWordsIn(before);
+      const beforeWords = countWords(before);
       const w1 = Math.max(0.4, gapBefore * 0.55);
       const w2 = Math.max(0.25, typeW * (0.35 + rng() * 0.45));
       const w3 = Math.max(0.4, gapBefore * 0.45);
@@ -314,10 +354,10 @@ function buildActions(units, { rng, typos, revisionSweep, prefix, normalized, wo
   if (revisionSweep && wordCount >= 30) {
     const candidates = [];
     let idx = 0;
-    for (const m of normalized.matchAll(/[A-Za-z][A-Za-z'’-]*[A-Za-z]/g)) {
+    for (const m of normalized.matchAll(/(?<![\p{L}\p{M}\p{N}])[\p{L}\p{M}]+(?:['’\-][\p{L}\p{M}]+)*/gu)) {
       idx++;
       const word = m[0];
-      if (idx <= 2 || word.length < 4) continue;
+      if (idx <= 2 || letterCount(word) < 4) continue;
       candidates.push({ at: prefix.length + m.index, word });
     }
     if (candidates.length) {
@@ -437,8 +477,8 @@ export function planDrip({ text, durationMs, seed = 1, options = {}, prefix = ''
   const normalized = String(text ?? '').replace(/\r\n?/g, '\n');
   if (!normalized.trim()) throw new Error('Draft is empty');
   const tokens = tokenize(normalized);
-  const wordCount = tokens.reduce((n, t) => n + (t.word ? 1 : 0), 0);
-  const maxActions = Math.max(2, Math.floor(dur / MIN_GAP_MS));
+  const wordCount = tokens.reduce((n, t) => n + t.words, 0);
+  const maxActions = Math.max(2, Math.min(Math.floor(dur / MIN_GAP_MS), MAX_PLAN_STEPS));
 
   let actions = null;
   let built = null;
@@ -466,7 +506,7 @@ export function planDrip({ text, durationMs, seed = 1, options = {}, prefix = ''
 
   return finalizePlan(actions, dur, {
     wordCount,
-    charCount: normalized.length,
+    charCount: countChars(normalized),
     durationMs: dur,
     prefix,
     options: opts,

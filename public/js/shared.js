@@ -46,16 +46,102 @@ export function esc(value) {
     .replace(/'/g, '&#39;');
 }
 
+/* ---------------------------- text measurement ---------------------------- */
+/* Mirrors server/util.js so the composer's word and character counts match
+   the planner exactly, for every script and emoji. */
+
+const graphemeSegmenter =
+  typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+    : null;
+
+const SPLITTABLE_RE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Extended_Pictographic}\p{Regional_Indicator}\u20E3]/u;
+const WORD_CONTENT_RE = /[\p{L}\p{N}\p{Extended_Pictographic}\p{Regional_Indicator}\u20E3]/u;
+
+function segmentsOf(text) {
+  if (graphemeSegmenter) return graphemeSegmenter.segment(text);
+  return Array.from(text, (segment, index) => ({ segment, index }));
+}
+
+/** Number of user-perceived characters in `text` (emoji count as one). */
+export function countChars(text) {
+  let n = 0;
+  for (const _ of segmentsOf(String(text ?? ''))) n++;
+  return n;
+}
+
+/** The first `max` user-perceived characters of `text`. */
+export function takeGraphemes(text, max) {
+  const s = String(text ?? '');
+  const limit = Math.max(0, Math.floor(Number(max) || 0));
+  if (!limit || !s) return '';
+  let out = '';
+  let n = 0;
+  for (const { segment } of segmentsOf(s)) {
+    if (n >= limit) break;
+    out += segment;
+    n++;
+  }
+  return out;
+}
+
+function hasWordContent(text) {
+  return WORD_CONTENT_RE.test(text);
+}
+
+function splitWordRun(run) {
+  const s = String(run ?? '');
+  if (!SPLITTABLE_RE.test(s)) return [s];
+  const parts = [];
+  let buf = '';
+  let open = false;
+  let bufHasWord = false;
+  const flush = () => {
+    if (buf) parts.push(buf);
+    buf = '';
+    open = false;
+    bufHasWord = false;
+  };
+  for (const { segment: g } of segmentsOf(s)) {
+    if (SPLITTABLE_RE.test(g)) {
+      if (open || bufHasWord) flush();
+      buf += g;
+      open = true;
+      bufHasWord = true;
+    } else if (open) {
+      if (hasWordContent(g)) {
+        flush();
+        buf = g;
+        bufHasWord = hasWordContent(g);
+      } else {
+        buf += g;
+      }
+    } else {
+      buf += g;
+      if (hasWordContent(g)) bufHasWord = true;
+    }
+  }
+  flush();
+  return parts.length ? parts : [''];
+}
+
+/**
+ * Count words as the planner does: whitespace-delimited words, plus one word
+ * per Han/Kana character and per emoji.
+ */
 export function countWords(text) {
-  const trimmed = String(text ?? '').trim();
-  if (!trimmed) return 0;
-  return trimmed.split(/\s+/).filter(Boolean).length;
+  const runs = String(text ?? '').match(/\S+/g) ?? [];
+  let total = 0;
+  for (const run of runs) {
+    for (const piece of splitWordRun(run)) if (hasWordContent(piece)) total++;
+  }
+  return total;
 }
 
 export function truncate(text, max = 80) {
   const flat = String(text ?? '').replace(/\s+/g, ' ').trim();
-  if (flat.length <= max) return flat;
-  return `${flat.slice(0, Math.max(0, max - 1)).trimEnd()}…`;
+  if (countChars(flat) <= max) return flat;
+  return `${takeGraphemes(flat, Math.max(0, max - 1)).trimEnd()}…`;
 }
 
 /* --------------------------------- icons --------------------------------- */

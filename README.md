@@ -15,6 +15,8 @@ OpenDrip is a self-hosted, MIT-licensed alternative to [Dripwriter](https://www.
 - **Work window.** Only write during certain hours in your timezone (e.g. 09:00–23:00). A 6-hour drip started at 9 PM continues the next morning; only time inside the window counts.
 - **Live preview & timelapse.** Watch the document grow, scrub through the version history, replay it as a timelapse, or jump back to live.
 - **Durations from 1 minute to 30 days**, custom values included, with unlimited simultaneous drips.
+- **Every language and emoji.** Drafts can use any script — Hindi, Arabic, Chinese, Japanese, Cyrillic, Greek and more — alongside emoji, flags, symbols and combining accents. Characters are counted the way people read them: a family emoji, a flag or an accented letter is one character. Typos and revision sweeps follow each script's letters and never split a character cluster.
+- **No character limit.** There is no OpenDrip cap on draft length: paste or import book-length drafts (single requests up to 32 MB, imported files up to 12 MB). Huge drafts are batched into proportionally larger typing chunks so plans stay quick.
 - **Quality-of-life extras Dripwriter lacks:** draft autosave, sample draft, file import/drag-drop, re-drip, search, keyboard shortcuts, browser notifications, copy/export draft, and an in-app guide.
 
 ---
@@ -160,7 +162,7 @@ Command-line flags (`--port`, `--host`, `--data-dir`) override the environment f
 
 ### Composer
 
-1. **Paste your draft** (plain text, up to 200,000 characters), drag in a `.txt` / `.md` file, or click **Import file**. **Try a sample** loads a demo draft. Drafts are autosaved in this browser and restored if you close the tab — with a notice letting you keep or discard them. Title is optional — it defaults to the first line (or the imported filename).
+1. **Paste your draft** (any language, emoji included — there is no character cap), drag in a `.txt` / `.md` file, or click **Import file**. **Try a sample** loads a demo draft. Drafts are autosaved in this browser and restored if you close the tab — with a notice letting you keep or discard them (drafts too large for browser storage simply skip autosave and say so). Title is optional — it defaults to the first line (or the imported filename).
 2. **Pick a duration** from the presets (30 minutes to 7 days) or choose **Custom…** for anything from 1 minute to 30 days.
 3. **Choose where it lands:**
    - *New local doc* — a fresh document inside OpenDrip.

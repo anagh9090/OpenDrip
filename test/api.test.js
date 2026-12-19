@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createApp } from '../server/app.js';
 import { loadConfig } from '../server/config.js';
+import { countChars } from '../server/util.js';
 
 const DRAFT = `The development of the internet began in the late 1960s as a U.S. Department of Defense project called ARPANET. Initially designed to connect a handful of research universities, the network relied on packet-switching technology.
 
@@ -325,6 +326,90 @@ test('local drip: create, poll incrementally, complete with the exact draft', as
   }
 });
 
+test('long, emoji and non-Latin drafts land exactly in local documents', async () => {
+  const h = await makeServer();
+  try {
+    // Far beyond the old 200,000-character ceiling.
+    const long = 'word '.repeat(42_000).trim();
+    assert.ok(long.length > 200_000);
+    const longRes = await h.request('POST', '/api/drips', {
+      title: 'A very long draft',
+      text: long,
+      durationMs: 60_000,
+      options: { typos: true, revisionSweep: false },
+      target: { type: 'local' },
+    });
+    assert.equal(longRes.status, 201, longRes.text);
+    assert.equal(longRes.json.drip.wordsTotal, 42_000);
+    assert.equal(longRes.json.drip.charsTotal, 209_999);
+    await h.tick();
+    const longDone = await h.request('POST', `/api/drips/${longRes.json.drip.id}/finish`);
+    assert.equal(longDone.status, 200, longDone.text);
+    assert.equal(longDone.json.drip.status, 'completed');
+    const longDoc = await h.request('GET', `/api/docs/${longRes.json.drip.targetDocId}`);
+    assert.equal(longDoc.json.doc.content, long);
+    assert.equal(longDoc.json.doc.words, 42_000);
+
+    // An emoji-only draft dripped with no typos lands one emoji per step.
+    const emojiRes = await h.request('POST', '/api/drips', {
+      text: '🎉🎉🚀',
+      durationMs: 60_000,
+      options: { typos: false, wordByWord: true },
+      target: { type: 'local' },
+    });
+    assert.equal(emojiRes.status, 201, emojiRes.text);
+    assert.equal(emojiRes.json.drip.title, '🎉🎉🚀');
+    assert.equal(emojiRes.json.drip.wordsTotal, 3);
+    assert.equal(emojiRes.json.drip.charsTotal, 3);
+    await h.request('POST', `/api/drips/${emojiRes.json.drip.id}/finish`);
+    assert.equal((await h.request('GET', `/api/docs/${emojiRes.json.drip.targetDocId}`)).json.doc.content, '🎉🎉🚀');
+
+    // Mixed scripts, emoji and combining marks keep their exact text through
+    // typos, backspaces and the revision sweep.
+    const unicode =
+      'Hello 👋🏽 世界！ 👨‍👩‍👧‍👦🇮🇳\n\n' +
+      'यह एक छोटा सा अनुच्छेद है जो धीरे धीरे लिखा जा रहा है और हर शब्द अपनी जगह पर आता है। '.repeat(6) +
+      '\nمرحبا بالعالم؟ كيف حالك اليوم۔ e\u0301le\u0300ve 🎉🎉';
+    const uniRes = await h.request('POST', '/api/drips', {
+      title: `👋🏽 ${'🌍'.repeat(140)}`,
+      text: unicode,
+      durationMs: 60_000,
+      options: { typos: true, revisionSweep: true },
+      target: { type: 'local' },
+    });
+    assert.equal(uniRes.status, 201, uniRes.text);
+    assert.equal(uniRes.json.drip.charsTotal, countChars(unicode));
+    assert.equal(uniRes.json.drip.title.isWellFormed(), true);
+    assert.equal(countChars(uniRes.json.drip.title), 120);
+    const uniDone = await h.request('POST', `/api/drips/${uniRes.json.drip.id}/finish`);
+    assert.equal(uniDone.status, 200, uniDone.text);
+    assert.equal(uniDone.json.drip.status, 'completed');
+    assert.equal(uniDone.json.drip.wordsDone, uniDone.json.drip.wordsTotal);
+    const uniDetail = await h.request('GET', `/api/drips/${uniRes.json.drip.id}`);
+    const types = new Set(uniDetail.json.events.map((e) => e.type));
+    for (const kind of ['typo', 'backspace', 'fix', 'revise-delete', 'revise-insert']) {
+      assert.ok(types.has(kind), `missing ${kind} event`);
+    }
+    assert.equal((await h.request('GET', `/api/docs/${uniRes.json.drip.targetDocId}`)).json.doc.content, unicode);
+
+    // Re-dripping that draft into the same doc appends after a paragraph break.
+    const cont = await h.request('POST', '/api/drips', {
+      text: '🎉 fin.',
+      durationMs: 60_000,
+      options: { typos: false, revisionSweep: false },
+      target: { type: 'local', docId: uniRes.json.drip.targetDocId },
+    });
+    assert.equal(cont.status, 201, cont.text);
+    await h.request('POST', `/api/drips/${cont.json.drip.id}/finish`);
+    assert.equal(
+      (await h.request('GET', `/api/docs/${uniRes.json.drip.targetDocId}`)).json.doc.content,
+      `${unicode}\n\n🎉 fin.`,
+    );
+  } finally {
+    await h.close();
+  }
+});
+
 test('pause, resume, stop and delete rules', async () => {
   const h = await makeServer();
   try {
@@ -631,7 +716,7 @@ test('drip creation validation errors', async () => {
     assert.match(arrJson.json.error, /JSON object/i);
 
     // Oversized bodies are rejected before parsing.
-    const huge = JSON.stringify({ text: 'a'.repeat(2 * 1024 * 1024 + 10), durationMs: 60_000, target: { type: 'local' } });
+    const huge = JSON.stringify({ text: 'a'.repeat(32 * 1024 * 1024 + 10), durationMs: 60_000, target: { type: 'local' } });
     const tooBig = await h.request('POST', '/api/drips', huge);
     assert.equal(tooBig.status, 413);
 

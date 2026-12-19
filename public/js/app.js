@@ -7,6 +7,8 @@ import {
   toast,
   confirmDialog,
   countWords,
+  countChars,
+  takeGraphemes,
   truncate,
   fmtInt,
   plural,
@@ -95,8 +97,10 @@ const storage = {
   set(key, value) {
     try {
       window.localStorage.setItem(key, value);
+      return true;
     } catch {
       /* storage unavailable (private mode, quota) — features degrade quietly */
+      return false;
     }
   },
   remove(key) {
@@ -394,8 +398,10 @@ function saveDraftNow() {
     if (savedEl) savedEl.textContent = '';
     return;
   }
-  storage.set(AUTOSAVE_KEY, JSON.stringify({ text, title, savedAt: Date.now() }));
-  if (savedEl) savedEl.textContent = 'Saved in this browser';
+  const ok = storage.set(AUTOSAVE_KEY, JSON.stringify({ text, title, savedAt: Date.now() }));
+  if (savedEl) {
+    savedEl.textContent = ok ? 'Saved in this browser' : 'Too large to autosave in this browser';
+  }
 }
 
 function saveDraftSoon() {
@@ -560,8 +566,9 @@ function updateComposerPreview() {
   const sched = scheduledStartMs();
   const schedValid = Number.isFinite(sched) && sched > 0;
 
+  const chars = countChars(text);
   $('#draft-words').textContent = plural(words, 'word', 'words');
-  $('#draft-chars').textContent = `${fmtInt(text.length)} ${text.length === 1 ? 'character' : 'characters'}`;
+  $('#draft-chars').textContent = `${fmtInt(chars)} ${chars === 1 ? 'character' : 'characters'}`;
   $('#draft-read').textContent = `~${Math.max(1, Math.round(words / 220))} min read`;
   $('#draft-clear').hidden = !text;
 
@@ -570,7 +577,7 @@ function updateComposerPreview() {
 
   const pv = $('#preview-text');
   if (text.trim()) {
-    pv.textContent = text.length > 2600 ? `${text.slice(0, 2600)}…` : text;
+    pv.textContent = chars > 2600 ? `${takeGraphemes(text, 2600)}…` : text;
   } else {
     pv.innerHTML = '<span class="preview-empty">Your draft will appear here as you paste it.</span>';
   }
@@ -647,7 +654,7 @@ function collectComposerPayload() {
   else if (c.target === 'google-existing') target = { type: 'google', mode: 'existing', docId: c.googleUrl.trim() };
   else target = { type: 'local' };
   const payload = {
-    title: $('#title-input').value.trim(),
+    title: takeGraphemes($('#title-input').value.trim(), 120),
     text: $('#draft-input').value,
     durationMs: composerDurationMs(),
     options,
@@ -804,8 +811,8 @@ async function importDraftFile(file) {
     toast('Please choose a .txt or .md file.', 'error');
     return;
   }
-  if (file.size > 1024 * 1024) {
-    toast('That file is larger than 1 MB — paste the text instead.', 'error');
+  if (file.size > 12 * 1024 * 1024) {
+    toast('That file is larger than 12 MB — split it into smaller files.', 'error');
     return;
   }
   try {
@@ -817,7 +824,7 @@ async function importDraftFile(file) {
     }
     $('#draft-input').value = text;
     const titleInput = $('#title-input');
-    if (!titleInput.value.trim()) titleInput.value = file.name.replace(/\.[^.]+$/, '').slice(0, 120);
+    if (!titleInput.value.trim()) titleInput.value = takeGraphemes(file.name.replace(/\.[^.]+$/, ''), 120);
     showComposerError('');
     updateComposerPreview();
     saveDraftNow();
@@ -872,6 +879,8 @@ function bindComposer() {
     updateComposerPreview();
   });
   $('#title-input').addEventListener('input', () => {
+    const titleInput = $('#title-input');
+    if (countChars(titleInput.value) > 120) titleInput.value = takeGraphemes(titleInput.value, 120);
     updateComposerPreview();
     saveDraftSoon();
   });

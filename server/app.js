@@ -11,7 +11,7 @@ import {
   DEFAULT_OPTIONS,
 } from './planner.js';
 import { normalizeWorkWindow, serverTimezone } from './workclock.js';
-import { HttpError, randomId, countWords, slugifyFilename, normalizeNewlines } from './util.js';
+import { HttpError, randomId, countWords, slugifyFilename, normalizeNewlines, takeGraphemes } from './util.js';
 import { PUBLIC_DIR, isSeaMode } from './config.js';
 import { getEmbeddedAsset } from './assets.js';
 import { SAMPLE_DRAFT, SAMPLE_TITLE } from './sample.js';
@@ -33,7 +33,7 @@ const MIME = {
   '.webmanifest': 'application/manifest+json',
 };
 
-const MAX_BODY_BYTES = 2 * 1024 * 1024;
+const MAX_BODY_BYTES = 32 * 1024 * 1024;
 
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
@@ -81,7 +81,7 @@ async function readJsonBody(req) {
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > MAX_BODY_BYTES) throw new HttpError(413, 'Request body is too large.');
+    if (size > MAX_BODY_BYTES) throw new HttpError(413, 'Request body is too large (32 MB limit).');
     chunks.push(chunk);
   }
   if (!size) return {};
@@ -312,7 +312,7 @@ export function createApp({ config, now = () => Date.now() }) {
 
     if (method === 'POST' && pathname === '/api/docs') {
       const body = await readJsonBody(req);
-      const title = typeof body.title === 'string' && body.title.trim() ? body.title.trim().slice(0, 120) : 'Untitled document';
+      const title = typeof body.title === 'string' && body.title.trim() ? takeGraphemes(body.title.trim(), 120) : 'Untitled document';
       const doc = store.createDoc({ id: randomId(), title, content: '', now: now() });
       return sendJson(res, 201, {
         doc: { id: doc.id, title: doc.title, content: doc.content, words: 0, createdAt: doc.created_at, updatedAt: doc.updated_at },

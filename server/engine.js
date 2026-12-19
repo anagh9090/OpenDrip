@@ -6,7 +6,7 @@ import {
   DEFAULT_OPTIONS,
 } from './planner.js';
 import { isInWorkWindow, nextWindowStart, estimateEnd } from './workclock.js';
-import { HttpError, randomId, randomSeed, normalizeNewlines, clamp } from './util.js';
+import { HttpError, randomId, randomSeed, normalizeNewlines, clamp, countChars, truncateGraphemes, takeGraphemes } from './util.js';
 import { GoogleError, googleDocUrl } from './google.js';
 
 export const TICK_INTERVAL_MS = 250;
@@ -37,9 +37,8 @@ function toHttpError(err) {
 }
 
 function validateDraft(text) {
-  const normalized = normalizeNewlines(text ?? '');
+  const normalized = normalizeNewlines(text);
   if (!normalized.trim()) throw new HttpError(400, 'Paste a draft first — the text is empty.');
-  if (normalized.length > 200_000) throw new HttpError(400, 'Draft is too long (200,000 character limit).');
   return normalized;
 }
 
@@ -53,7 +52,7 @@ function validateDuration(ms) {
 
 export function deriveTitle(text) {
   const line = String(text).split('\n').map((l) => l.trim()).find(Boolean) || 'Untitled drip';
-  return line.length > 60 ? `${line.slice(0, 57).trimEnd()}…` : line;
+  return truncateGraphemes(line, 60);
 }
 
 /** Separator inserted before the draft when continuing an existing document. */
@@ -242,7 +241,7 @@ export function createEngine({ store, google, now = () => Date.now() }) {
         typos: Boolean(opts.typos),
         revisionSweep: Boolean(opts.revisionSweep),
       };
-      let cleanTitle = typeof title === 'string' ? title.trim().slice(0, 120) : '';
+      let cleanTitle = typeof title === 'string' ? takeGraphemes(title.trim(), 120) : '';
       if (!cleanTitle) cleanTitle = deriveTitle(normalized);
 
       const createdAt = now();
@@ -333,7 +332,7 @@ export function createEngine({ store, google, now = () => Date.now() }) {
       type: step.kind,
       label,
       words: step.wordsAfter,
-      chars: step.op === 'insert' ? step.text.length : step.len,
+      chars: step.op === 'insert' ? countChars(step.text) : step.len,
       op,
       step: index,
     };
