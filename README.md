@@ -214,11 +214,13 @@ Shortcuts are ignored while typing in a field.
 ## How it works
 
 ```
-public/                     No-build frontend (vanilla ES modules)
-  index.html, landing.js    Landing page
+public/                     No-build frontend
+  index.html                Marketing site (served at /)
   app.html, app.js          Dashboard SPA (hash routes: #composer, #drips, #drip/<id>, #documents, #settings)
   js/shared.js              Formatting, replay, timeline grouping helpers
-  css/                      base.css (tokens), landing.css, app.css
+  js/site.js                Marketing site interactions (showcase tabs, stepper, FAQ, live demo)
+  css/                      base.css (tokens), site.css (marketing site), app.css
+  fonts/                    Self-hosted Fraunces + Inter (SIL Open Font License)
 
 server/
   index.js                  Source entry point: Node version check, then runs the CLI
@@ -339,6 +341,10 @@ There is no build step to run from source and no runtime dependency tree: edit f
 `npm run build:sea` does the same build locally: it bundles `server/sea-entry.js` with esbuild (embedding everything under `public/` as a virtual asset module), turns the bundle into a Node single-executable application blob, and injects it into a copy of the Node binary with postject (re-signing the binary on macOS). The resulting `dist/opendrip-<platform>-<arch>` is fully self-contained — no Node.js install, no `node_modules`, no `public/` folder needed.
 
 The macOS Intel build uses Node 22.24.0: Node 24's `darwin-x64` binary has too little Mach-O header padding for postject's new segment, which corrupts the injected executable at launch. Node 22 has ample room and is the same runtime version source users need.
+
+### Marketing site
+
+`public/index.html` is the marketing site, served by OpenDrip at `/` and embedded in the single-file executables. `.github/workflows/pages.yml` deploys a static copy to GitHub Pages at <https://anagh9090.github.io/OpenDrip/>: only `index.html`, `favicon.svg`, `css/site.css`, `js/site.js` and `fonts/` are staged, so the Pages site never exposes a dashboard without its server. `js/site.js` reveals the "Open app" links only when `api/status` answers from a running OpenDrip server.
 
 ---
 
