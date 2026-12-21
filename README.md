@@ -162,7 +162,7 @@ Command-line flags (`--port`, `--host`, `--data-dir`) override the environment f
 
 ### Composer
 
-1. **Paste your draft** (any language, emoji included — there is no character cap), drag in a `.txt` / `.md` file, or click **Import file**. **Try a sample** loads a demo draft. Drafts are autosaved in this browser and restored if you close the tab — with a notice letting you keep or discard them (drafts too large for browser storage simply skip autosave and say so). Title is optional — it defaults to the first line (or the imported filename).
+1. **Paste your draft** (any language, emoji included — there is no character cap), drag in a `.txt` / `.md` file, or click **Import file**. **Try a sample** loads a demo draft. Drafts are autosaved in this browser and restored if you close the tab — with a notice letting you keep or discard them (drafts too large for browser storage simply skip autosave and say so). Replacing or clearing the draft shows an **Undo** toast that brings the previous text back. Title is optional — it defaults to the first line (or the imported filename).
 2. **Pick a duration** from the presets (30 minutes to 7 days) or choose **Custom…** for anything from 1 minute to 30 days.
 3. **Choose where it lands:**
    - *New local doc* — a fresh document inside OpenDrip.
@@ -171,8 +171,8 @@ Command-line flags (`--port`, `--host`, `--data-dir`) override the environment f
    - *Existing Google Doc* — paste a Docs link (or document ID); the drip continues after the existing text.
 4. **Rhythm:** toggle word-by-word typing, typos & fixes, and the end-of-session revision sweep.
 5. Optionally enable a **work window** (start time, end time and timezone).
-6. Optionally enable **Schedule for later** and pick a start date and time — the drip stays *Scheduled* until then and starts automatically, or you can press **Start now** on its page.
-7. Press **Start dripping** (or **Schedule drip**). The preview panel on the right updates live with word count, pace and estimated finish time (including the scheduled start when enabled).
+6. Optionally enable **Schedule for later** and pick a start date and time, or use a quick pick (**In 1 hour**, **Tomorrow, 9:00**, **Next Monday, 9:00**) — the drip stays *Scheduled* until then and starts automatically, or you can press **Start now** on its page.
+7. Press **Start dripping** (or **Schedule drip**). The preview panel on the right updates live with word count, pace and estimated finish time (including the scheduled start when enabled). Your duration, rhythm and work-window choices are remembered in this browser; **Reset setup** restores the defaults.
 
 ### Drips
 
@@ -183,7 +183,7 @@ The **Drips** tab lists every drip with its status, progress, timing and quick a
 Click any drip to open its detail view:
 
 - **Paper preview** — the target document as it grows (or as it looked at any point in history). New text flashes briefly; a caret shows where writing is.
-- **Timelapse** — play the whole drip back, drag the slider, or click any version-history entry to jump to that moment. **Jump to live** returns to the present.
+- **Timelapse** — play the whole drip back, drag the slider, or click any version-history entry to jump to that moment. **Jump to live** returns to the present. `←` / `→` step through bursts, `Space` plays or pauses and `L` jumps to live; the address bar updates to `#drip/<id>/step/<n>` as you scrub, so a bookmark reopens that exact step.
 - **Version history** — writing bursts grouped by time, typo → fix pairs (`"teh" → "the"`), revision sweeps, pauses, resumes and completion, each with a timestamp.
 - **Stats and details** — words, progress, pace, estimated finish, work window, rhythm and options.
 - **Actions** — pause/resume, **Finish now** (writes every remaining step immediately; the final document is identical to letting it run), stop, **Start now** / **Cancel** for scheduled drips, **Re-drip** (loads the draft and settings back into the composer), **Copy draft**, and **Export .txt**.
@@ -192,7 +192,7 @@ While a drip is running the page polls incrementally (`?after=<lastEventId>`) an
 
 ### Documents
 
-The **Documents** tab lists local documents with word counts and snippets. Open one in a paper dialog, export it as a `.txt` file, create a blank document, or delete it. A document that an active or scheduled drip is writing into cannot be deleted until the drip stops or finishes.
+The **Documents** tab lists local documents with word counts and snippets, with a search box that filters by title or text. Open one in a paper dialog to read it, copy its text, rename it (the new name shows on drips writing into it too), export it as a `.txt` file or delete it. Create a blank document from the same tab. A document that an active or scheduled drip is writing into cannot be deleted until the drip stops or finishes.
 
 ### Settings
 
@@ -204,7 +204,10 @@ Shows the Google connection state (with copy-paste setup steps and your redirect
 | --- | --- |
 | `g` then `c` / `d` / `o` / `s` | Go to Composer / Drips / Documents / Settings |
 | `n` | New drip (focus the draft box) |
-| `/` | Search drips |
+| `/` | Search drips or documents |
+| `←` / `→` | Step through a drip's timelapse |
+| `Space` | Play or pause the timelapse |
+| `L` | Jump the timelapse to live |
 | `Ctrl`/`⌘` + `Enter` | Start the drip from the composer |
 | `?` | Open the guide & shortcuts dialog |
 | `Esc` | Close dialogs |
@@ -347,6 +350,8 @@ The macOS Intel build uses Node 22.24.0: Node 24's `darwin-x64` binary has too l
 ### Marketing site
 
 `public/index.html` is the marketing site, served by OpenDrip at `/` and embedded in the single-file executables. `.github/workflows/pages.yml` deploys a static copy to GitHub Pages at <https://anagh9090.github.io/OpenDrip/>: only `index.html`, `favicon.svg`, `css/site.css`, `js/site.js` and `fonts/` are staged, so the Pages site never exposes a dashboard without its server. `js/site.js` reveals the "Open app" links only when `api/status` answers from a running OpenDrip server.
+
+The page uses two native scroll scenes, both built with sticky stages, transforms, opacity and clip-path only — no GSAP, no inline scripts and no external requests, so the strict CSP still holds. **Paste a draft, watch it land** unfolds a paper from the droplet while the words land and one typo is fixed; **Made slowly, on purpose** fills an 11-word sentence word by word, fixes a typo, then unmakes it for the closing line. On phones, with JavaScript disabled, or with `prefers-reduced-motion` set, the scenes render their finished composition as ordinary static sections.
 
 ---
 

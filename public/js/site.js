@@ -365,6 +365,248 @@ if (demo) {
   });
 }
 
+/* ----------------------------- scroll scenes ---------------------------- */
+/* Native scroll only. Each scene is a tall section with a sticky stage; a rAF handler reads the
+   section's progress and writes transform/opacity on its parts. Wide screens with motion allowed
+   get .is-live; phones, reduced motion and no-JS keep the finished composition (.is-rest). */
+
+const sceneSections = [...document.querySelectorAll(".scene")];
+if (sceneSections.length) {
+  const liveQuery = window.matchMedia("(min-width: 1100px) and (prefers-reduced-motion: no-preference)");
+  const clamp01 = (v) => Math.max(0, Math.min(1, v));
+  const lin = (t) => t;
+  const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+  const easeIn = (t) => t * t;
+  const seg = (p, a, b, fn) => (fn || easeOut)(clamp01((p - a) / (b - a)));
+  const mix = (a, b, t) => a + (b - a) * t;
+
+  const tracker = () => {
+    const els = new Set();
+    return {
+      fade(el, opacity, transform) {
+        if (!el) return;
+        els.add(el);
+        const o = clamp01(opacity);
+        const os = o.toFixed(3);
+        if (el.style.opacity !== os) el.style.opacity = os;
+        if (transform !== undefined && el.style.transform !== transform) el.style.transform = transform;
+      },
+      put(el, opacity, transform) {
+        if (!el) return;
+        this.fade(el, opacity, transform);
+        const vis = clamp01(opacity) <= 0.001 ? "hidden" : "visible";
+        if (el.style.visibility !== vis) el.style.visibility = vis;
+      },
+      clear() {
+        els.forEach((el) => {
+          el.style.opacity = "";
+          el.style.transform = "";
+          el.style.visibility = "";
+        });
+      },
+    };
+  };
+
+  /* Scene A — the draft unfolds from the droplet, words land, one typo is fixed. */
+  const buildLand = (section) => {
+    const st = tracker();
+    const words = [...section.querySelectorAll(".land-word")];
+    const paper = section.querySelector(".land-paper");
+    const drop = section.querySelector(".land-drop");
+    const bar = section.querySelector(".land-bar span");
+    const typoWord = section.querySelector(".land-word--typo");
+    const lwTypo = section.querySelector(".lw-typo");
+    const lwFix = section.querySelector(".lw-fix");
+    const states = {
+      draft: section.querySelector(".land-state--draft"),
+      fix: section.querySelector(".land-state--fix"),
+      done: section.querySelector(".land-state--done"),
+    };
+    const beats = [...section.querySelectorAll(".land-beats li")];
+    const beatTimes = [[0.12, 0.26], [0.46, 0.56], [0.79, 0.87]];
+
+    const update = (p) => {
+      /* 0–0.20: the paper swings flat and grows; the droplet recedes behind it */
+      const u = seg(p, 0, 0.2);
+      st.fade(paper, 1, `translate3d(0, ${mix(42, 0, u).toFixed(2)}px, 0) rotateX(${mix(24, 0, u).toFixed(2)}deg) scale(${mix(0.72, 1, u).toFixed(4)})`);
+      const d = seg(p, 0, 0.26);
+      st.fade(drop, mix(0.9, 0.16, d), `translate3d(0, -50%, 0) scale(${mix(1.08, 0.9, d).toFixed(4)})`);
+
+      /* 0.13–0.79: 22 words land in bursts; word 11 arrives as "teh" */
+      words.forEach((word, k) => {
+        let start;
+        let end;
+        if (k <= 11) {
+          start = 0.13 + k * 0.026;
+          end = start + 0.045;
+        } else {
+          start = 0.53 + (k - 12) * 0.024;
+          end = start + 0.045;
+        }
+        const w = seg(p, start, end);
+        st.put(word, w, `translate3d(0, ${mix(0.55, 0, w).toFixed(3)}em, 0)`);
+      });
+
+      /* 0.46–0.52: "teh" lifts out, "the" lands in its place */
+      const out = seg(p, 0.46, 0.487, easeIn);
+      const inn = seg(p, 0.49, 0.522);
+      st.put(lwTypo, 1 - out, `translate3d(0, ${(-out * 0.55).toFixed(3)}em, 0)`);
+      st.put(lwFix, inn, `translate3d(0, ${mix(0.55, 0, inn).toFixed(3)}em, 0)`);
+
+      /* progress strip, 1:1 with the words landing */
+      const barScale = seg(p, 0.13, 0.8, lin);
+      st.fade(bar, 1, `scaleX(${barScale.toFixed(4)})`);
+
+      /* status chip: Drafting → Fixed a typo → Complete */
+      const toFix = seg(p, 0.445, 0.465);
+      const toDone = seg(p, 0.79, 0.81);
+      st.put(states.draft, 1 - toFix);
+      st.put(states.fix, toFix * (1 - toDone));
+      st.put(states.done, toDone);
+
+      /* 0.12–0.42: the three beats in the left column light up as they happen */
+      beats.forEach((beat, i) => {
+        const lit = seg(p, beatTimes[i][0], beatTimes[i][1]);
+        st.fade(beat, 0.42 + 0.58 * lit);
+      });
+    };
+
+    const clear = () => st.clear();
+    return { update, clear };
+  };
+
+  /* Scene B — the sentence is written word by word, one typo fixed, then unmade for the finale. */
+  const buildSlowly = (section) => {
+    const st = tracker();
+    const drop = section.querySelector(".slowly-drop");
+    const words = [...section.querySelectorAll(".sw")];
+    const tops = words.map((w) => w.querySelector(".sw-top"));
+    const typoWord = section.querySelector(".sw--typo");
+    const typoTop = typoWord.querySelector(".sw-top");
+    const typoLayer = typoWord.querySelector(".sw-typo");
+    const finale = section.querySelector(".slowly-finale");
+    const states = {
+      draft: section.querySelector(".slow-state--draft"),
+      fix: section.querySelector(".slow-state--fix"),
+      done: section.querySelector(".slow-state--done"),
+    };
+    const countEl = section.querySelector("[data-slow-count]");
+    let lastCount = -1;
+
+    const windowFor = (n) => {
+      if (n === 0) return [0.05, 0.095];
+      if (n === 1) return [0.095, 0.14];
+      if (n === 2) return [0.262, 0.302];
+      if (n === 3) return [0.302, 0.346];
+      const start = 0.346 + (n - 4) * 0.042;
+      return [start, start + 0.046];
+    };
+    const settledAt = words.map((_, n) => windowFor(n)[1]);
+
+    const update = (p) => {
+      /* backdrop droplet drifts a little for depth */
+      st.fade(drop, 1, `translate3d(0, ${mix(6, -6, p).toFixed(2)}%, 0) scale(${mix(1.03, 1, p).toFixed(4)})`);
+
+      /* status line: Drafting · N of 11 words → Fixed a typo → Complete */
+      const toFix = seg(p, 0.185, 0.205);
+      const toDone = seg(p, 0.64, 0.66);
+      const stOut = seg(p, 0.755, 0.78);
+      st.put(states.draft, 1 - toFix);
+      st.put(states.fix, toFix * (1 - toDone));
+      st.put(states.done, toDone * (1 - stOut));
+
+      let settled = 0;
+      for (let n = 0; n < settledAt.length; n++) if (p >= settledAt[n]) settled += 1;
+      if (settled !== lastCount) {
+        lastCount = settled;
+        if (countEl) countEl.textContent = `${settled} of ${words.length} words`;
+      }
+
+      for (let n = 0; n < words.length; n++) {
+        if (n === 2) continue;
+        const [a, b] = windowFor(n);
+        const f = seg(p, a, b);
+        st.fade(tops[n], f, `translate3d(0, ${mix(0.14, 0, f).toFixed(3)}em, 0)`);
+      }
+
+      /* word 2: "teh" lands, is struck out and lifts away before "the" settles in */
+      const tIn = seg(p, 0.145, 0.19);
+      const tOut = seg(p, 0.235, 0.262, easeIn);
+      const tFix = seg(p, 0.262, 0.302);
+      const showTypo = p >= 0.14 && p < 0.262;
+      if (typoWord.classList.contains("is-typo") !== showTypo) typoWord.classList.toggle("is-typo", showTypo);
+      st.put(typoLayer, tIn * (1 - tOut), `translate3d(0, ${(mix(0.14, 0, tIn) - tOut * 0.5).toFixed(3)}em, 0)`);
+      st.fade(typoTop, tFix, `translate3d(0, ${mix(0.5, 0, tFix).toFixed(3)}em, 0)`);
+
+      /* 0.755–0.885: the finished sentence is unmade, word by word */
+      for (let n = 0; n < words.length; n++) {
+        const start = 0.755 + n * 0.008;
+        const u = seg(p, start, start + 0.05, easeIn);
+        st.put(words[n], 1 - u, `translate3d(0, ${(-u * 0.12).toFixed(3)}em, 0) scale(${(1 - 0.08 * u).toFixed(4)})`);
+      }
+
+      /* 0.885–0.945: the finale is made in its place */
+      const fin = seg(p, 0.885, 0.945);
+      st.put(finale, fin, `translate3d(0, ${mix(26, 0, fin).toFixed(2)}px, 0)`);
+    };
+
+    const clear = () => {
+      st.clear();
+      typoWord.classList.remove("is-typo");
+      lastCount = -1;
+    };
+    return { update, clear };
+  };
+
+  const sceneBuilders = { land: buildLand, slowly: buildSlowly };
+  const sceneInstances = [];
+  sceneSections.forEach((section) => {
+    const build = sceneBuilders[section.dataset.scene];
+    if (!build) return;
+    const inst = build(section);
+    inst.section = section;
+    inst.lastP = null;
+    sceneInstances.push(inst);
+  });
+
+  let sceneTicking = false;
+  const renderScenes = () => {
+    sceneTicking = false;
+    const vh = window.innerHeight;
+    sceneInstances.forEach((inst) => {
+      if (!inst.section.classList.contains("is-live")) return;
+      const rect = inst.section.getBoundingClientRect();
+      const span = rect.height - vh;
+      const p = span > 0 ? clamp01(-rect.top / span) : 0;
+      if (inst.lastP === null || Math.abs(p - inst.lastP) > 0.0002) {
+        inst.lastP = p;
+        inst.update(p);
+      }
+    });
+  };
+  const queueScenes = () => {
+    if (sceneTicking) return;
+    sceneTicking = true;
+    requestAnimationFrame(renderScenes);
+  };
+  const applySceneMode = () => {
+    const live = liveQuery.matches;
+    sceneInstances.forEach((inst) => {
+      inst.section.classList.toggle("is-live", live);
+      inst.section.classList.toggle("is-rest", !live);
+      inst.lastP = null;
+      if (!live) inst.clear();
+    });
+    if (live) queueScenes();
+  };
+
+  window.addEventListener("scroll", queueScenes, { passive: true });
+  window.addEventListener("resize", applySceneMode, { passive: true });
+  if (typeof liveQuery.addEventListener === "function") liveQuery.addEventListener("change", applySceneMode);
+  else if (typeof liveQuery.addListener === "function") liveQuery.addListener(applySceneMode);
+  applySceneMode();
+}
+
 /* ------------------------------ scroll reveals -------------------------- */
 
 const revealItems = [];
@@ -375,15 +617,15 @@ const addReveal = (el, delay = 0) => {
   revealItems.push(el);
 };
 
-const tileDelays = [0, 40, 80, 120, 60, 20, 100, 140];
+const tileDelays = [0, 60, 60, 120, 120, 180, 180, 240];
 document.querySelectorAll(".board .tile").forEach((el, i) => addReveal(el, tileDelays[i] || 0));
-document.querySelectorAll(".faq-item").forEach((el, i) => addReveal(el, Math.min(i * 30, 90)));
+document.querySelectorAll(".faq-item").forEach((el, i) => addReveal(el, Math.min(i * 60, 300)));
 addReveal(document.querySelector(".faq-head"), 0);
 addReveal(document.querySelector(".cta-copy"), 0);
-addReveal(document.querySelector(".cta-demo"), 70);
-document.querySelectorAll(".foot-col").forEach((el, i) => addReveal(el, i * 35));
-addReveal(document.querySelector(".foot-contact"), 80);
-addReveal(document.querySelector(".foot-bottom"), 40);
+addReveal(document.querySelector(".cta-demo"), 80);
+document.querySelectorAll(".foot-col").forEach((el, i) => addReveal(el, Math.min(i * 60, 240)));
+addReveal(document.querySelector(".foot-contact"), 60);
+addReveal(document.querySelector(".foot-bottom"), 60);
 
 if (revealItems.length) {
   if ("IntersectionObserver" in window) {

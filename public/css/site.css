@@ -363,7 +363,7 @@ button {
 .hero-title {
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: clamp(56px, 6.4vw, 92px);
+  font-size: clamp(56px, 5.6vw, 92px);
   line-height: 0.96;
   letter-spacing: -0.035em;
   color: var(--ink);
@@ -532,7 +532,7 @@ button {
 .tile h3 {
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: clamp(20px, 1.58vw, 23px);
+  font-size: clamp(20px, 1.8vw, 26px);
   line-height: 1.08;
   letter-spacing: -0.02em;
   text-wrap: balance;
@@ -2869,6 +2869,572 @@ button {
 .foot-bottom > span {
   font-size: 14px;
   color: #c8c4ba;
+}
+
+/* ------------------------------ scroll scenes --------------------------- */
+/* Two scenes, two families: Scene A is an object that unfolds from the droplet and gets written
+   (ink ground); Scene B is a statement made and unmade word by word (blue ground).
+   The finished composition is the base style. The live, scroll-scrubbed layout exists only under
+   .scene.is-live, which js/site.js adds on wide screens when motion is allowed. */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.scene {
+  position: relative;
+  overflow: clip;
+}
+
+.scene-stage {
+  position: relative;
+}
+
+/* ---- Scene A: the draft lands (rest composition) ---- */
+
+.scene--land {
+  padding-block: clamp(72px, 9vw, 128px);
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.land-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.16fr);
+  align-items: center;
+  gap: clamp(32px, 5vw, 88px);
+}
+
+.land-copy {
+  position: relative;
+  z-index: 2;
+}
+
+.land-mark {
+  width: 28px;
+  height: 36px;
+  margin-bottom: 22px;
+  color: var(--accent-2);
+}
+
+.land-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(40px, 4.45vw, 68px);
+  line-height: 0.96;
+  letter-spacing: -0.03em;
+  color: #fff;
+}
+
+.land-beats {
+  display: grid;
+  gap: 14px;
+  max-width: 36ch;
+  margin-top: 28px;
+}
+
+.land-beats li {
+  position: relative;
+  padding-left: 24px;
+  font-size: 16px;
+  line-height: 1.5;
+  color: #ebe7df;
+}
+
+.land-beats li::before {
+  content: "";
+  position: absolute;
+  top: 0.52em;
+  left: 0;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent-2);
+}
+
+.land-object {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.land-drop {
+  position: absolute;
+  z-index: 0;
+  top: 50%;
+  right: -18px;
+  width: clamp(230px, 26vw, 360px);
+  aspect-ratio: 40 / 52;
+  opacity: 0.9;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.land-drop svg {
+  width: 100%;
+  height: 100%;
+}
+
+.land-paper {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 600px);
+  padding: clamp(22px, 2.4vw, 34px);
+  border-radius: 20px;
+  background: #fff;
+  color: var(--ink);
+  transform-origin: 50% 100%;
+}
+
+.land-paper-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: clamp(18px, 2vw, 26px);
+}
+
+.land-paper-ico {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.land-paper-ico svg {
+  width: 14px;
+  height: 18px;
+}
+
+.land-paper-meta {
+  min-width: 0;
+  margin-right: auto;
+}
+
+.land-paper-meta strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.land-paper-meta span {
+  display: block;
+  margin-top: 1px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.land-pill {
+  display: inline-grid;
+  flex: none;
+}
+
+.land-state {
+  grid-area: 1 / 1;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+}
+
+.land-state--draft {
+  background: #e3f2eb;
+  color: #0b5a41;
+}
+
+.land-state--fix {
+  background: #f7ecd7;
+  color: #7c4d0d;
+}
+
+.land-state--done {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  opacity: 1;
+  visibility: visible;
+}
+
+.land-paper-body {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: clamp(21px, 1.8vw, 26px);
+  line-height: 1.42;
+  letter-spacing: -0.01em;
+  color: #1c2027;
+}
+
+.land-line + .land-line {
+  margin-top: 0.72em;
+}
+
+.land-word {
+  display: inline-block;
+}
+
+.land-word--typo {
+  display: inline-grid;
+}
+
+.lw-typo,
+.lw-fix {
+  grid-area: 1 / 1;
+}
+
+.lw-typo {
+  display: none;
+  color: #8d8f96;
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+
+.land-paper-foot {
+  margin-top: clamp(22px, 2.4vw, 30px);
+}
+
+.land-bar {
+  height: 7px;
+  border-radius: 999px;
+  background: #e8e3d9;
+  overflow: hidden;
+}
+
+.land-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transform-origin: 0 50%;
+}
+
+.land-paper-stats {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* Scene A live stage */
+
+.scene--land.is-live {
+  height: 250vh;
+  padding-block: 0;
+}
+
+.scene--land.is-live .land-stage {
+  position: sticky;
+  top: 0;
+  display: grid;
+  align-items: center;
+  height: 100svh;
+  overflow: hidden;
+}
+
+.scene--land.is-live .land-grid {
+  width: 100%;
+}
+
+.scene--land.is-live .land-drop { will-change: transform, opacity; }
+
+.scene--land.is-live .land-paper { will-change: transform; }
+
+.scene--land.is-live .lw-typo,
+.scene--land.is-live .lw-fix {
+  display: block;
+}
+
+.scene--land.is-live .lw-fix {
+  visibility: hidden;
+}
+
+/* ---- Scene B: the sentence, made and unmade (rest composition) ---- */
+
+.scene--slowly {
+  padding-block: clamp(72px, 9vw, 128px);
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.slowly-drop {
+  position: absolute;
+  z-index: 0;
+  right: clamp(-260px, -12vw, -90px);
+  bottom: clamp(-320px, -16vw, -120px);
+  width: clamp(420px, 46vw, 720px);
+  aspect-ratio: 40 / 52;
+  pointer-events: none;
+}
+
+.slowly-drop svg {
+  width: 100%;
+  height: 100%;
+}
+
+.slowly-inner {
+  position: relative;
+  z-index: 1;
+}
+
+.slowly-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.slowly-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(38px, 4.45vw, 64px);
+  line-height: 0.96;
+  letter-spacing: -0.03em;
+  color: var(--bg);
+}
+
+.slowly-status {
+  display: none;
+}
+
+.slow-quote {
+  margin-top: clamp(28px, 5vh, 56px);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(40px, 5.6vw, 82px);
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  color: var(--bg);
+}
+
+.slow-line {
+  display: block;
+}
+
+.sw {
+  position: relative;
+  display: inline-block;
+}
+
+.sw::before {
+  content: none;
+}
+
+.sw-top {
+  display: block;
+  color: var(--bg);
+}
+
+.sw-typo {
+  display: none;
+}
+
+.slowly-finale {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 22px;
+  margin-top: clamp(28px, 4.5vh, 44px);
+}
+
+.slowly-finale-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(36px, 4.45vw, 64px);
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+  color: var(--bg);
+}
+
+/* Scene B live stage */
+
+.scene--slowly.is-live {
+  height: 250vh;
+  padding-block: 0;
+}
+
+.scene--slowly.is-live .slowly-stage {
+  position: sticky;
+  top: 0;
+  display: grid;
+  align-items: center;
+  height: 100svh;
+  overflow: hidden;
+}
+
+.scene--slowly.is-live .slowly-drop {
+  will-change: transform;
+}
+
+.scene--slowly.is-live .slowly-inner {
+  width: 100%;
+}
+
+.scene--slowly.is-live .slowly-status {
+  display: grid;
+  flex: none;
+  justify-items: end;
+  padding-top: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #eef1ff;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.slow-state {
+  grid-area: 1 / 1;
+  opacity: 0;
+  visibility: hidden;
+}
+
+.scene--slowly.is-live .slowly-box {
+  display: grid;
+}
+
+.scene--slowly.is-live .slow-quote,
+.scene--slowly.is-live .slowly-finale {
+  grid-area: 1 / 1;
+}
+
+.scene--slowly.is-live .slow-quote {
+  align-self: center;
+  margin-top: clamp(24px, 4.5vh, 48px);
+}
+
+.scene--slowly.is-live .slowly-finale {
+  align-self: center;
+  justify-self: start;
+  margin-top: clamp(24px, 4.5vh, 48px);
+  visibility: hidden;
+  opacity: 0;
+}
+
+.scene--slowly.is-live .sw::before {
+  content: attr(data-w);
+  display: block;
+  color: #aebfff;
+}
+
+.scene--slowly.is-live .sw-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: 100%;
+  color: var(--bg);
+  opacity: 0;
+}
+
+.scene--slowly.is-live .sw-typo {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: 100%;
+  color: #cdd8ff;
+  text-decoration: line-through;
+  text-decoration-thickness: 0.045em;
+  text-decoration-color: #fff;
+  visibility: hidden;
+}
+
+.scene--slowly.is-live .sw--typo.is-typo::before {
+  opacity: 0;
+}
+
+/* Scene scenes on narrower screens and reduced motion fall back to the rest composition */
+@media (max-width: 1099px) {
+  .land-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
+  }
+
+  .land-object {
+    justify-content: center;
+  }
+
+  .land-drop {
+    right: auto;
+    left: 50%;
+    width: clamp(220px, 36vw, 340px);
+    transform: translate(-50%, -50%);
+    opacity: 0.85;
+  }
+
+  .land-paper {
+    width: min(100%, 600px);
+  }
+
+  .slowly-finale {
+    margin-top: 30px;
+  }
+}
+
+@media (max-width: 700px) {
+  .land-title {
+    font-size: clamp(36px, 10vw, 48px);
+  }
+
+  .land-beats {
+    margin-top: 20px;
+  }
+
+  .land-paper {
+    padding: 20px;
+  }
+
+  .land-paper-head {
+    flex-wrap: wrap;
+  }
+
+  .land-paper-body {
+    font-size: 20px;
+  }
+
+  .slowly-head {
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .slow-quote {
+    margin-top: 28px;
+    font-size: clamp(38px, 11vw, 54px);
+  }
+
+  .slow-quote .sw::before {
+    content: attr(data-w);
+    display: block;
+  }
+
+  .slow-quote .sw-top,
+  .slow-quote .sw-typo {
+    display: none;
+  }
+
+  .slowly-finale {
+    margin-top: 28px;
+  }
 }
 
 /* --------------------------- shared animation -------------------------- */
