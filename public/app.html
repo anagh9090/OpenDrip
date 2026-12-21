@@ -199,6 +199,11 @@
                 <span class="switch" aria-hidden="true"></span>
               </label>
               <div class="schedule-fields" id="schedule-fields" hidden>
+                <div class="quick-row" id="schedule-quick" role="group" aria-label="Quick start times">
+                  <button type="button" class="chip quick-chip" data-quick="hour">In 1 hour</button>
+                  <button type="button" class="chip quick-chip" data-quick="tomorrow">Tomorrow, 9:00</button>
+                  <button type="button" class="chip quick-chip" data-quick="monday">Next Monday, 9:00</button>
+                </div>
                 <label class="ww-field schedule-field"><span class="label">Start at</span><input type="datetime-local" id="schedule-at"></label>
                 <p class="hint" id="schedule-hint">Uses your computer's local time. You can start it early from the drip page.</p>
               </div>
@@ -210,7 +215,7 @@
                 <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5l12 7-12 7V5z"/></svg>
                 <span id="start-btn-text">Start dripping</span>
               </button>
-              <p class="hint center">Runs on the server — you can close this tab once it starts.</p>
+              <p class="hint center">Runs on the server — you can close this tab once it starts.<br><span class="composer-remember">Pace and rhythm are remembered in this browser. <button type="button" class="link-btn" id="reset-setup">Reset setup</button></span></p>
             </div>
           </div>
         </form>
@@ -357,6 +362,12 @@
           New blank document
         </button>
       </div>
+      <div class="docs-toolbar">
+        <label class="search-box docs-search" for="doc-search">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+          <input type="search" id="doc-search" placeholder="Search documents…" autocomplete="off" aria-label="Search documents">
+        </label>
+      </div>
       <div class="docs-list" id="docs-list"></div>
     </section>
 
@@ -409,6 +420,14 @@
         <span id="doc-dialog-sub" class="hint"></span>
       </div>
       <div class="doc-dialog-actions">
+        <button class="btn btn-ghost btn-sm" id="doc-dialog-copy" type="button">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+          Copy text
+        </button>
+        <button class="btn btn-ghost btn-sm" id="doc-dialog-rename" type="button">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          Rename
+        </button>
         <a class="btn btn-ghost btn-sm" id="doc-dialog-export" href="#" download>
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/></svg>
           Export .txt
@@ -427,6 +446,23 @@
         <div class="paper-inner" id="doc-dialog-content"></div>
       </div>
     </div>
+  </dialog>
+
+  <!-- Rename document dialog -->
+  <dialog id="rename-dialog" aria-labelledby="rename-title">
+    <form id="rename-form" novalidate>
+      <div class="dialog-body">
+        <h3 id="rename-title">Rename document</h3>
+        <p>Give this document a new name. Drips that write into it will show the new name too.</p>
+        <label class="label rename-label" for="rename-input">Title</label>
+        <input type="text" id="rename-input" autocomplete="off" placeholder="Document title">
+        <p class="hint rename-error" id="rename-error" role="alert" hidden></p>
+      </div>
+      <div class="dialog-actions">
+        <button class="btn btn-ghost" id="rename-cancel" type="button">Cancel</button>
+        <button class="btn btn-primary" id="rename-save" type="submit">Save name</button>
+      </div>
+    </form>
   </dialog>
 
   <!-- Help & shortcuts dialog -->
@@ -484,7 +520,10 @@
           <div><kbd>g</kbd> then <kbd>o</kbd><span>Go to Documents</span></div>
           <div><kbd>g</kbd> then <kbd>s</kbd><span>Go to Settings</span></div>
           <div><kbd>n</kbd><span>New drip (focus the draft box)</span></div>
-          <div><kbd>/</kbd><span>Search drips</span></div>
+          <div><kbd>/</kbd><span>Search drips or documents</span></div>
+          <div><kbd>←</kbd><kbd>→</kbd><span>Step through a drip's timelapse</span></div>
+          <div><kbd>Space</kbd><span>Play or pause the timelapse</span></div>
+          <div><kbd>L</kbd><span>Jump to the latest step</span></div>
           <div><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd><span>Start the drip from the composer</span></div>
           <div><kbd>?</kbd><span>Open this guide</span></div>
           <div><kbd>Esc</kbd><span>Close dialogs</span></div>
@@ -495,9 +534,12 @@
         <h4>Good to know</h4>
         <ul>
           <li><strong>Finish now:</strong> on a running or paused drip, writes every remaining step immediately — the result is identical to letting it run.</li>
-          <li><strong>Schedule:</strong> pick a start time in the composer; the drip starts itself, or press <em>Start now</em> on its page.</li>
+          <li><strong>Schedule:</strong> pick a start time in the composer or use a quick pick; the drip starts itself, or press <em>Start now</em> on its page.</li>
+          <li><strong>Timelapse:</strong> press <em>Space</em> to play, <em>←</em> / <em>→</em> to step and <em>L</em> for live. The address bar updates as you scrub, so a bookmark reopens the exact step.</li>
+          <li><strong>Undo:</strong> cleared or replaced a draft? Press <em>Undo</em> in the toast to bring it back. Documents can be searched, renamed, copied and exported from the Documents tab.</li>
+          <li><strong>Remembered setup:</strong> duration, rhythm and work window stay as you left them in this browser; <em>Reset setup</em> restores the defaults.</li>
           <li><strong>Re-drip:</strong> loads a drip's draft and settings back into the composer to run it again.</li>
-          <li><strong>Search:</strong> filter drips by title or document name from the Drips tab.</li>
+          <li><strong>Search:</strong> filter drips by title or document name, and documents by title or text.</li>
           <li><strong>Notifications:</strong> turn on browser notifications in Settings to be told when a drip finishes or errors.</li>
           <li><strong>Command line:</strong> <code>opendrip</code> starts the server, <code>opendrip demo</code> shows a sample drip, <code>opendrip guide</code> explains everything, <code>opendrip doctor</code> checks your setup.</li>
         </ul>

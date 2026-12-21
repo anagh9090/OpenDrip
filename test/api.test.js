@@ -207,6 +207,63 @@ test('local documents: create, list, read, export and delete', async () => {
   }
 });
 
+/* --------------------------- document rename ------------------------------ */
+
+test('local documents can be renamed and drip titles follow', async () => {
+  const h = await makeServer();
+  try {
+    const created = await h.request('POST', '/api/docs', { title: 'Draft one' });
+    assert.equal(created.status, 201);
+    const docId = created.json.doc.id;
+
+    const drip = await h.request('POST', '/api/drips', {
+      text: DRAFT,
+      durationMs: 60_000,
+      target: { type: 'local', docId },
+    });
+    assert.equal(drip.status, 201);
+    await h.runUntilIdle();
+    const dripId = drip.json.drip.id;
+
+    const renamed = await h.request('PATCH', `/api/docs/${docId}`, { title: '  Renamed essay  ' });
+    assert.equal(renamed.status, 200);
+    assert.equal(renamed.json.doc.id, docId);
+    assert.equal(renamed.json.doc.title, 'Renamed essay');
+    assert.equal(renamed.json.doc.content, DRAFT);
+    assert.ok(renamed.json.doc.words > 0);
+
+    const list = await h.request('GET', '/api/docs');
+    assert.equal(list.json.docs.find((d) => d.id === docId).title, 'Renamed essay');
+    const detail = await h.request('GET', `/api/drips/${dripId}`);
+    assert.equal(detail.json.drip.docTitle, 'Renamed essay');
+    const drips = await h.request('GET', '/api/drips');
+    assert.equal(drips.json.drips.find((d) => d.id === dripId).docTitle, 'Renamed essay');
+
+    const emojiTitle = '😀'.repeat(130);
+    const clamped = await h.request('PATCH', `/api/docs/${docId}`, { title: emojiTitle });
+    assert.equal(clamped.status, 200);
+    assert.equal([...clamped.json.doc.title].length, 120);
+
+    const empty = await h.request('PATCH', `/api/docs/${docId}`, { title: '   ' });
+    assert.equal(empty.status, 400);
+    assert.match(empty.json.error, /cannot be empty/i);
+    const missingField = await h.request('PATCH', `/api/docs/${docId}`, {});
+    assert.equal(missingField.status, 400);
+    const missing = await h.request('PATCH', '/api/docs/nope', { title: 'x' });
+    assert.equal(missing.status, 404);
+
+    // The exported file follows the new name, and the content is untouched.
+    const exportAgain = await h.request('PATCH', `/api/docs/${docId}`, { title: 'final-notes' });
+    assert.equal(exportAgain.status, 200);
+    const exported = await h.request('GET', `/api/docs/${docId}/export`);
+    assert.equal(exported.status, 200);
+    assert.match(exported.headers.get('content-disposition'), /filename="final-notes\.txt"/);
+    assert.equal(exported.text, DRAFT);
+  } finally {
+    await h.close();
+  }
+});
+
 /* ------------------------------ drip lifecycle ------------------------------ */
 
 test('local drip: create, poll incrementally, complete with the exact draft', async () => {

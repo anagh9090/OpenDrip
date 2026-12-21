@@ -50,6 +50,7 @@ const VIEW_IDS = {
 const MIN_DURATION_MS = 60_000;
 const MAX_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
 const AUTOSAVE_KEY = 'opendrip.composer.v1';
+const PREFS_KEY = 'opendrip.composer.prefs.v1';
 const NOTIFY_KEY = 'opendrip.notify';
 const ACTIVE_STATUSES = ['running', 'paused', 'scheduled'];
 
@@ -69,8 +70,11 @@ const state = {
   docs: [],
   docsSignature: null,
   docsLoadedAt: 0,
+  docsSearch: '',
   detail: null,
   dialogDocId: null,
+  dialogDoc: null,
+  renameDocId: null,
   composer: {
     presetMs: 60 * 60_000,
     custom: false,
@@ -295,8 +299,15 @@ async function loadDocs() {
 function parseRoute() {
   const raw = location.hash.replace(/^#\/?/, '');
   if (raw.startsWith('drip/')) {
-    const id = decodeURIComponent(raw.slice(5));
-    if (id) return { name: 'detail', id };
+    const m = /^([^/]+)(?:\/step\/(\d+))?$/.exec(raw.slice(5));
+    if (m) {
+      try {
+        const id = decodeURIComponent(m[1]);
+        if (id) return { name: 'detail', id, step: m[2] != null ? Number(m[2]) : null };
+      } catch {
+        /* malformed escape — fall through to the default route */
+      }
+    }
   }
   if (TABS.includes(raw)) return { name: raw };
   return { name: 'composer' };
@@ -328,7 +339,7 @@ function handleRoute() {
       enterDrips();
       break;
     case 'detail':
-      enterDetail(route.id);
+      enterDetail(route.id, route.step);
       break;
     case 'documents':
       enterDocuments();
@@ -427,6 +438,171 @@ function clearSavedDraft() {
   if (savedEl) savedEl.textContent = '';
   const restore = $('#draft-restore');
   if (restore) restore.hidden = true;
+}
+
+/* ---- undo for destructive draft actions ---- */
+
+function draftSnapshot() {
+  return { text: $('#draft-input').value, title: $('#title-input').value };
+}
+
+function restoreDraftSnapshot(snap) {
+  if (!snap) return;
+  $('#draft-input').value = snap.text;
+  $('#title-input').value = snap.title;
+  const restore = $('#draft-restore');
+  if (restore) restore.hidden = true;
+  showComposerError('');
+  updateComposerPreview();
+  saveDraftNow();
+  $('#draft-input').focus();
+}
+
+function undoToast(message, snap, timeout = 9000) {
+  toast(message, 'info', timeout, { label: 'Undo', onClick: () => restoreDraftSnapshot(snap) });
+}
+
+/* ---- remembered composer preferences (pace, rhythm, work window) ---- */
+
+function defaultComposerPrefs() {
+  const defs = state.status?.defaults;
+  return {
+    duration: { custom: false, presetMs: 60 * 60_000, customValue: 45, customUnit: 'minutes' },
+    options: {
+      wordByWord: Boolean(defs?.wordByWord),
+      typos: defs?.typos === undefined ? true : Boolean(defs.typos),
+      revisionSweep: Boolean(defs?.revisionSweep),
+    },
+    workWindow: { enabled: false, start: '09:00', end: '23:00', tz: browserTimezone() },
+  };
+}
+
+function readComposerPrefs() {
+  const raw = storage.get(PREFS_KEY);
+  if (!raw) return null;
+  try {
+    const p = JSON.parse(raw);
+    if (!p || typeof p !== 'object') return null;
+    const base = defaultComposerPrefs();
+    const dur = p.duration && typeof p.duration === 'object' ? p.duration : {};
+    const opt = p.options && typeof p.options === 'object' ? p.options : {};
+    const ww = p.workWindow && typeof p.workWindow === 'object' ? p.workWindow : {};
+    const time = (v, fallback) => (/^\d{2}:\d{2}$/.test(String(v || '')) ? String(v) : fallback);
+    return {
+      duration: {
+        custom: Boolean(dur.custom),
+        presetMs: Number.isFinite(dur.presetMs) && dur.presetMs > 0 ? dur.presetMs : base.duration.presetMs,
+        customValue: Number.isFinite(Number(dur.customValue)) && Number(dur.customValue) > 0 ? Number(dur.customValue) : base.duration.customValue,
+        customUnit: ['minutes', 'hours', 'days'].includes(dur.customUnit) ? dur.customUnit : base.duration.customUnit,
+      },
+      options: {
+        wordByWord: Boolean(opt.wordByWord),
+        typos: opt.typos === undefined ? base.options.typos : Boolean(opt.typos),
+        revisionSweep: Boolean(opt.revisionSweep),
+      },
+      workWindow: {
+        enabled: Boolean(ww.enabled),
+        start: time(ww.start, base.workWindow.start),
+        end: time(ww.end, base.workWindow.end),
+        tz: typeof ww.tz === 'string' && ww.tz ? ww.tz : base.workWindow.tz,
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
+function currentComposerPrefs() {
+  const c = state.composer;
+  return {
+    duration: { custom: c.custom, presetMs: c.presetMs, customValue: Number(c.customValue) || 45, customUnit: c.customUnit },
+    options: {
+      wordByWord: $('#opt-word').checked,
+      typos: $('#opt-typos').checked,
+      revisionSweep: $('#opt-revise').checked,
+    },
+    workWindow: {
+      enabled: $('#ww-enabled').checked,
+      start: $('#ww-start').value || '09:00',
+      end: $('#ww-end').value || '23:00',
+      tz: $('#ww-tz').value || browserTimezone(),
+    },
+  };
+}
+
+function saveComposerPrefs() {
+  storage.set(PREFS_KEY, JSON.stringify(currentComposerPrefs()));
+}
+
+function setWorkWindowTimezone(tz) {
+  const sel = $('#ww-tz');
+  if (!sel || !tz) return;
+  if (!Array.from(sel.options).some((o) => o.value === tz)) sel.add(new Option(tz, tz));
+  sel.value = tz;
+}
+
+function applyComposerPrefs(prefs) {
+  if (!prefs) return;
+  const c = state.composer;
+  const presets = state.status?.presets?.length ? state.status.presets : null;
+  let presetMs = prefs.duration.presetMs;
+  if (!prefs.duration.custom && presets && !presets.some((p) => p.ms === presetMs)) presetMs = presets[0].ms;
+  c.custom = Boolean(prefs.duration.custom);
+  c.presetMs = presetMs;
+  c.customValue = prefs.duration.customValue;
+  c.customUnit = prefs.duration.customUnit;
+  $('#custom-value').value = String(c.customValue);
+  $('#custom-unit').value = c.customUnit;
+  $('#opt-word').checked = prefs.options.wordByWord;
+  $('#opt-typos').checked = prefs.options.typos;
+  $('#opt-revise').checked = prefs.options.revisionSweep;
+  $('#ww-enabled').checked = prefs.workWindow.enabled;
+  $('#ww-fields').hidden = !prefs.workWindow.enabled;
+  $('#ww-start').value = prefs.workWindow.start;
+  $('#ww-end').value = prefs.workWindow.end;
+  setWorkWindowTimezone(prefs.workWindow.tz);
+}
+
+function resetComposerSetup() {
+  storage.remove(PREFS_KEY);
+  const base = defaultComposerPrefs();
+  const presets = state.status?.presets?.length ? state.status.presets : null;
+  if (presets && !presets.some((p) => p.ms === base.duration.presetMs)) base.duration.presetMs = presets[0].ms;
+  applyComposerPrefs(base);
+  renderDurationPresets();
+  updateComposerPreview();
+  toast('Setup reset to the defaults.', 'success');
+}
+
+/* ---- quick schedule picks ---- */
+
+function quickScheduleTs(kind) {
+  const nowMs = serverNow();
+  if (kind === 'hour') {
+    const d = new Date(nowMs + 60 * 60_000);
+    d.setSeconds(0, 0);
+    const step = 5 * 60_000;
+    d.setTime(Math.ceil(d.getTime() / step) * step);
+    return d.getTime();
+  }
+  const d = new Date(nowMs);
+  d.setHours(9, 0, 0, 0);
+  if (kind === 'tomorrow') {
+    d.setDate(d.getDate() + 1);
+  } else {
+    let delta = (8 - d.getDay()) % 7;
+    if (delta <= 0) delta += 7;
+    d.setDate(d.getDate() + delta);
+  }
+  if (d.getTime() <= nowMs) d.setDate(d.getDate() + 1);
+  return d.getTime();
+}
+
+function clearQuickScheduleActive() {
+  for (const b of $$('#schedule-quick .quick-chip')) {
+    b.classList.remove('is-active');
+    b.setAttribute('aria-pressed', 'false');
+  }
 }
 
 function updateStartButtonLabel() {
@@ -714,7 +890,9 @@ async function onComposerSubmit(event) {
     c.googleError = null;
     $('#schedule-enabled').checked = false;
     $('#schedule-fields').hidden = true;
+    clearQuickScheduleActive();
     clearSavedDraft();
+    saveComposerPrefs();
     updateComposerPreview();
     if (c.target === 'google-existing') renderTargetExtra();
     toast(drip.status === 'scheduled' ? 'Drip scheduled — it will start automatically.' : 'Drip started — it’s writing now.', 'success');
@@ -741,14 +919,7 @@ function prefillComposer({ title, text, durationMs, options, workWindow, target 
   if (wwOn) {
     if (workWindow.start) $('#ww-start').value = workWindow.start;
     if (workWindow.end) $('#ww-end').value = workWindow.end;
-    if (workWindow.tz) {
-      const sel = $('#ww-tz');
-      if (Array.from(sel.options).some((o) => o.value === workWindow.tz)) sel.value = workWindow.tz;
-      else {
-        sel.add(new Option(workWindow.tz, workWindow.tz));
-        sel.value = workWindow.tz;
-      }
-    }
+    if (workWindow.tz) setWorkWindowTimezone(workWindow.tz);
   }
   const presets = state.status?.presets || [];
   const dur = Number(durationMs) || 60 * 60_000;
@@ -779,11 +950,13 @@ function prefillComposer({ title, text, durationMs, options, workWindow, target 
   renderTargetExtra();
   updateComposerPreview();
   saveDraftNow();
+  saveComposerPrefs();
   const restore = $('#draft-restore');
   if (restore) restore.hidden = true;
 }
 
 function loadSampleDraft() {
+  const prev = draftSnapshot();
   const sample = state.status?.sample;
   if (!sample?.text) {
     toast('Sample draft is not available yet — try again in a moment.', 'error');
@@ -800,7 +973,9 @@ function loadSampleDraft() {
   saveDraftNow();
   const restore = $('#draft-restore');
   if (restore) restore.hidden = true;
-  toast('Sample draft loaded — pick a duration and press Start dripping.', 'success');
+  const changed = prev.text !== $('#draft-input').value || prev.title !== $('#title-input').value;
+  if (changed) undoToast('Sample draft loaded — pick a duration and press Start dripping.', prev);
+  else toast('Sample draft loaded — pick a duration and press Start dripping.', 'success');
   $('#draft-input').focus();
 }
 
@@ -815,6 +990,7 @@ async function importDraftFile(file) {
     toast('That file is larger than 12 MB — split it into smaller files.', 'error');
     return;
   }
+  const prev = draftSnapshot();
   try {
     const raw = await file.text();
     const text = raw.replace(/\r\n?/g, '\n').trim();
@@ -830,7 +1006,8 @@ async function importDraftFile(file) {
     saveDraftNow();
     const restore = $('#draft-restore');
     if (restore) restore.hidden = true;
-    toast(`Imported ${file.name}.`, 'success');
+    if (prev.text !== $('#draft-input').value || prev.title !== $('#title-input').value) undoToast(`Imported ${file.name}.`, prev);
+    else toast(`Imported ${file.name}.`, 'success');
   } catch {
     toast('Could not read that file.', 'error');
   }
@@ -872,11 +1049,14 @@ function bindComposer() {
     saveDraftSoon();
   });
   $('#draft-clear').addEventListener('click', () => {
+    const prev = draftSnapshot();
+    if (!prev.text) return;
     draft.value = '';
     draft.focus();
     clearSavedDraft();
     saveDraftNow();
     updateComposerPreview();
+    undoToast('Draft cleared.', prev);
   });
   $('#title-input').addEventListener('input', () => {
     const titleInput = $('#title-input');
@@ -892,11 +1072,14 @@ function bindComposer() {
     importDraftFile(file);
   });
   $('#draft-discard').addEventListener('click', () => {
+    const prev = draftSnapshot();
+    if (!prev.text && !prev.title) return;
     draft.value = '';
     $('#title-input').value = '';
     clearSavedDraft();
     updateComposerPreview();
     draft.focus();
+    undoToast('Draft discarded.', prev);
   });
   const dropZone = $('.composer-card');
   for (const evName of ['dragenter', 'dragover']) {
@@ -919,14 +1102,32 @@ function bindComposer() {
   $('#schedule-enabled').addEventListener('change', (e) => {
     $('#schedule-fields').hidden = !e.target.checked;
     if (e.target.checked && !$('#schedule-at').value) $('#schedule-at').value = defaultScheduleValue();
+    if (!e.target.checked) clearQuickScheduleActive();
     showComposerError('');
     updateComposerPreview();
   });
   $('#schedule-at').addEventListener('input', () => {
+    clearQuickScheduleActive();
     showComposerError('');
     updateComposerPreview();
   });
-  $('#schedule-at').addEventListener('change', updateComposerPreview);
+  $('#schedule-at').addEventListener('change', () => {
+    clearQuickScheduleActive();
+    updateComposerPreview();
+  });
+  $('#schedule-quick').addEventListener('click', (e) => {
+    const btn = e.target.closest('.quick-chip');
+    if (!btn) return;
+    const ts = quickScheduleTs(btn.dataset.quick);
+    $('#schedule-at').value = toLocalInputValue(ts);
+    for (const b of $$('#schedule-quick .quick-chip')) {
+      const active = b === btn;
+      b.classList.toggle('is-active', active);
+      b.setAttribute('aria-pressed', String(active));
+    }
+    showComposerError('');
+    updateComposerPreview();
+  });
 
   $('#duration-presets').addEventListener('click', (e) => {
     const btn = e.target.closest('button');
@@ -940,14 +1141,17 @@ function bindComposer() {
     }
     renderDurationPresets();
     updateComposerPreview();
+    saveComposerPrefs();
   });
   $('#custom-value').addEventListener('input', (e) => {
     state.composer.customValue = e.target.value;
     updateComposerPreview();
+    saveComposerPrefs();
   });
   $('#custom-unit').addEventListener('change', (e) => {
     state.composer.customUnit = e.target.value;
     updateComposerPreview();
+    saveComposerPrefs();
   });
 
   $('#target-grid').addEventListener('click', (e) => {
@@ -987,17 +1191,26 @@ function bindComposer() {
   });
 
   for (const id of ['#opt-word', '#opt-typos', '#opt-revise']) {
-    $(id).addEventListener('change', updateComposerPreview);
+    $(id).addEventListener('change', () => {
+      updateComposerPreview();
+      saveComposerPrefs();
+    });
   }
 
   $('#ww-enabled').addEventListener('change', (e) => {
     $('#ww-fields').hidden = !e.target.checked;
     updateComposerPreview();
+    saveComposerPrefs();
   });
   for (const id of ['#ww-start', '#ww-end', '#ww-tz']) {
-    $(id).addEventListener('change', updateComposerPreview);
-    $(id).addEventListener('input', updateComposerPreview);
+    const onWwChange = () => {
+      updateComposerPreview();
+      saveComposerPrefs();
+    };
+    $(id).addEventListener('change', onWwChange);
+    $(id).addEventListener('input', onWwChange);
   }
+  $('#reset-setup').addEventListener('click', resetComposerSetup);
 }
 
 /* ================================== DRIPS ================================= */
@@ -1300,7 +1513,7 @@ function showMissing() {
   }
 }
 
-async function enterDetail(id) {
+async function enterDetail(id, initialStep = null) {
   closeDetail();
   const d = {
     id,
@@ -1344,6 +1557,9 @@ async function enterDetail(id) {
   if (state.detail !== d) return;
 
   renderDetailAll(d);
+  if (initialStep != null && Number.isFinite(initialStep) && initialStep >= 0) {
+    setScrub(Math.min(Math.round(initialStep), d.timeline.length));
+  }
   scheduleDetailPoll();
 }
 
@@ -1771,9 +1987,18 @@ function renderDetailAll(d) {
 /* ---- timelapse & scrubbing ---- */
 
 function renderScrubState(d) {
+  if (state.route.name === 'detail' && state.route.id === d.id) {
+    const want = scrubHashFor(d);
+    if (location.hash !== want) history.replaceState(null, '', want);
+  }
   renderPaper(d);
   updateTimelapseUi(d);
   renderTimeline(d);
+}
+
+function scrubHashFor(d) {
+  const base = `#drip/${encodeURIComponent(d.id)}`;
+  return d.scrubIndex == null ? base : `${base}/step/${d.scrubIndex}`;
 }
 
 function setScrub(index, { fromPlayback = false } = {}) {
@@ -1820,9 +2045,7 @@ function togglePlayback() {
   const max = d.timeline.length;
   if (d.scrubIndex == null || d.scrubIndex >= max) d.scrubIndex = 0;
   d.playing = true;
-  updateTimelapseUi(d);
-  renderPaper(d);
-  renderTimeline(d);
+  renderScrubState(d);
   d.playTimer = setTimeout(playStep, 380);
 }
 
@@ -1893,6 +2116,7 @@ function downloadTextFile(filename, text) {
 function redripFromDetail(d) {
   const drip = d.drip;
   const target = drip.targetType === 'google' && googleReady() ? 'google-new' : 'local-new';
+  const prev = draftSnapshot();
   prefillComposer({
     title: drip.title,
     text: d.text || '',
@@ -1902,7 +2126,9 @@ function redripFromDetail(d) {
     target,
   });
   navigate('#composer');
-  toast('Draft loaded into the composer — adjust anything and start again.', 'success');
+  const changed = prev.text !== $('#draft-input').value || prev.title !== $('#title-input').value;
+  if (changed) undoToast('Draft loaded into the composer — adjust anything and start again.', prev);
+  else toast('Draft loaded into the composer — adjust anything and start again.', 'success');
 }
 
 async function onDetailAction(action, btn) {
@@ -1949,18 +2175,42 @@ function docsSignatureOf(docs) {
   return docs.map((d) => `${d.id}:${d.title}`).join('|');
 }
 
+function foldSearch(value) {
+  return String(value || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '');
+}
+
+function visibleDocs() {
+  const q = foldSearch(state.docsSearch.trim());
+  if (!q) return state.docs;
+  return state.docs.filter((d) => foldSearch(`${d.title}\n${d.content || ''}`).includes(q));
+}
+
 function renderDocsList() {
   const list = $('#docs-list');
-  const docs = state.docs;
-  const sig = docsSignatureOf(docs);
+  const all = state.docs;
+  const docs = visibleDocs();
+  const q = state.docsSearch.trim();
+  const sig = `${docsSignatureOf(docs)}#${q}#${all.length}`;
   if (sig !== state.docsSignature) {
     state.docsSignature = sig;
-    if (!docs.length) {
-      list.innerHTML = `<div class="card empty-state" style="grid-column:1/-1">
+    if (!all.length) {
+      list.innerHTML = `<div class="card empty-state docs-empty">
         ${icon('inbox')}
         <strong>No documents yet</strong>
         <p>Local documents are created automatically when a drip targets a new local doc. You can also make a blank one.</p>
         <a class="btn btn-primary" href="#composer" style="margin-top:8px">${icon('plus')} Compose a drip</a>
+      </div>`;
+      return;
+    }
+    if (!docs.length) {
+      list.innerHTML = `<div class="card empty-state docs-empty">
+        ${icon('search')}
+        <strong>No documents match “${esc(q)}”</strong>
+        <p>Try a different title or phrase, or clear the search to see every document.</p>
+        <button type="button" class="btn btn-ghost" data-clear-doc-search style="margin-top:8px">Clear search</button>
       </div>`;
       return;
     }
@@ -1970,7 +2220,7 @@ function renderDocsList() {
           <div class="doc-card-head">
             <span class="doc-icon">${icon('file')}</span>
             <div style="min-width:0">
-              <h3 class="doc-title">${esc(d.title)}</h3>
+              <h3 class="doc-title" title="${esc(d.title)}">${esc(d.title)}</h3>
               <p class="doc-meta" data-doc-meta></p>
             </div>
           </div>
@@ -2000,6 +2250,9 @@ function renderDocsList() {
 }
 
 async function enterDocuments() {
+  const searchEl = $('#doc-search');
+  if (searchEl && searchEl.value) searchEl.value = '';
+  state.docsSearch = '';
   state.docsSignature = null;
   renderDocsList();
   try {
@@ -2034,10 +2287,12 @@ function openDocPreview(id) {
   subEl.textContent = '';
   contentEl.innerHTML = '<span class="paper-empty">Loading document…</span>';
   exportEl.href = `/api/docs/${encodeURIComponent(id)}/export`;
+  state.dialogDoc = null;
   if (!dlg.open) dlg.showModal();
   api(`/api/docs/${encodeURIComponent(id)}`)
     .then(({ doc }) => {
       if (state.dialogDocId !== id) return;
+      state.dialogDoc = doc;
       titleEl.textContent = doc.title;
       subEl.textContent = `${plural(doc.words, 'word', 'words')} · updated ${fmtDateTime(doc.updatedAt)}`;
       exportEl.href = `/api/docs/${encodeURIComponent(doc.id)}/export`;
@@ -2056,6 +2311,79 @@ function openDocPreview(id) {
       notice.textContent = err.message;
       contentEl.append(notice);
     });
+}
+
+function openRenameDialog(id) {
+  const doc = state.docs.find((d) => d.id === id) || (state.dialogDoc?.id === id ? state.dialogDoc : null);
+  if (!doc) {
+    toast('This document is no longer available.', 'error');
+    return;
+  }
+  const dlg = $('#rename-dialog');
+  state.renameDocId = id;
+  $('#rename-input').value = doc.title;
+  $('#rename-error').hidden = true;
+  $('#rename-error').textContent = '';
+  const saveBtn = $('#rename-save');
+  saveBtn.disabled = false;
+  if (!dlg.open) dlg.showModal();
+  const input = $('#rename-input');
+  input.focus();
+  input.select();
+}
+
+async function submitRename(event) {
+  event?.preventDefault();
+  const id = state.renameDocId;
+  if (!id) return;
+  const input = $('#rename-input');
+  const errEl = $('#rename-error');
+  const title = takeGraphemes(input.value.trim(), 120);
+  if (!title) {
+    errEl.textContent = 'Give the document a name first.';
+    errEl.hidden = false;
+    input.focus();
+    return;
+  }
+  const saveBtn = $('#rename-save');
+  if (saveBtn.disabled) return;
+  saveBtn.disabled = true;
+  errEl.hidden = true;
+  try {
+    const { doc } = await api(`/api/docs/${encodeURIComponent(id)}`, { method: 'PATCH', body: { title } });
+    const cached = state.docs.find((d) => d.id === id);
+    if (cached) {
+      cached.title = doc.title;
+      cached.updatedAt = doc.updatedAt;
+    }
+    for (const d of state.drips) {
+      if (d.targetType === 'local' && d.targetDocId === id) d.docTitle = doc.title;
+    }
+    for (const d of state.dripMap.values()) {
+      if (d.targetType === 'local' && d.targetDocId === id) d.docTitle = doc.title;
+    }
+    if (state.detail?.drip && state.detail.drip.targetType === 'local' && state.detail.drip.targetDocId === id) {
+      state.detail.drip.docTitle = doc.title;
+      renderDetailHeader(state.detail);
+      renderDetailMeta(state.detail);
+    }
+    if (state.dialogDoc?.id === id) {
+      state.dialogDoc = { ...state.dialogDoc, ...doc };
+      if ($('#doc-dialog').open) {
+        $('#doc-dialog-title').textContent = doc.title;
+        $('#doc-dialog-sub').textContent = `${plural(doc.words, 'word', 'words')} · updated ${fmtDateTime(doc.updatedAt)}`;
+      }
+    }
+    state.docsSignature = null;
+    if (state.route.name === 'documents') renderDocsList();
+    $('#rename-dialog').close();
+    toast('Document renamed.', 'success');
+  } catch (err) {
+    errEl.textContent = err.message;
+    errEl.hidden = false;
+  } finally {
+    saveBtn.disabled = false;
+  }
 }
 
 async function deleteDoc(id) {
@@ -2081,11 +2409,25 @@ async function deleteDoc(id) {
 }
 
 function bindDocuments() {
+  const searchEl = $('#doc-search');
+  searchEl.addEventListener('input', () => {
+    state.docsSearch = searchEl.value;
+    renderDocsList();
+  });
+
   $('#docs-list').addEventListener('click', async (e) => {
+    if (e.target.closest('[data-clear-doc-search]')) {
+      state.docsSearch = '';
+      searchEl.value = '';
+      searchEl.focus();
+      renderDocsList();
+      return;
+    }
     const btn = e.target.closest('[data-doc-action]');
     if (!btn) return;
     const id = btn.dataset.id;
     if (btn.dataset.docAction === 'open') openDocPreview(id);
+    else if (btn.dataset.docAction === 'rename') openRenameDialog(id);
     else if (btn.dataset.docAction === 'delete') deleteDoc(id);
   });
 
@@ -2113,12 +2455,38 @@ function bindDocuments() {
   });
   dlg.addEventListener('close', () => {
     state.dialogDocId = null;
+    state.dialogDoc = null;
+  });
+  $('#doc-dialog-copy').addEventListener('click', async () => {
+    const doc = state.dialogDoc;
+    if (!doc) return;
+    if (!doc.content) {
+      toast('This document is empty — nothing to copy yet.');
+      return;
+    }
+    const ok = await copyText(doc.content);
+    toast(ok ? 'Document text copied to your clipboard.' : 'Could not copy the text — select and copy it from the document instead.', ok ? 'success' : 'error');
+  });
+  $('#doc-dialog-rename').addEventListener('click', () => {
+    if (state.dialogDocId) openRenameDialog(state.dialogDocId);
   });
   $('#doc-dialog-delete').addEventListener('click', async () => {
     const id = state.dialogDocId;
     if (!id) return;
     const deleted = await deleteDoc(id);
     if (deleted) dlg.close();
+  });
+
+  const renameDlg = $('#rename-dialog');
+  $('#rename-form').addEventListener('submit', submitRename);
+  $('#rename-cancel').addEventListener('click', () => renameDlg.close());
+  renameDlg.addEventListener('click', (e) => {
+    if (e.target === renameDlg) renameDlg.close();
+  });
+  renameDlg.addEventListener('close', () => {
+    state.renameDocId = null;
+    $('#rename-error').hidden = true;
+    $('#rename-save').disabled = false;
   });
 }
 
@@ -2435,6 +2803,32 @@ function bindHelpAndKeys() {
       }
       return;
     }
+    const detail = state.route.name === 'detail' ? state.detail : null;
+    if (detail?.loaded && detail.timeline.length) {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        const cur = detail.scrubIndex == null ? detail.timeline.length : detail.scrubIndex;
+        setScrub(Math.max(0, cur - 1));
+        return;
+      }
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        if (detail.scrubIndex != null) setScrub(detail.scrubIndex + 1);
+        return;
+      }
+      if (key === 'l') {
+        e.preventDefault();
+        setScrub(detail.timeline.length);
+        return;
+      }
+      const tag = e.target?.tagName;
+      const interactive = tag === 'BUTTON' || tag === 'A' || tag === 'SUMMARY';
+      if (e.key === ' ' && !interactive && !e.shiftKey) {
+        e.preventDefault();
+        togglePlayback();
+        return;
+      }
+    }
     if (key === 'g') {
       gAt = Date.now();
       return;
@@ -2452,6 +2846,14 @@ function bindHelpAndKeys() {
     }
     if (key === '/') {
       e.preventDefault();
+      if (state.route.name === 'documents') {
+        const el = $('#doc-search');
+        if (el) {
+          el.focus();
+          el.select();
+        }
+        return;
+      }
       if (state.route.name !== 'drips') navigate('#drips');
       setTimeout(() => {
         const el = $('#drip-search');
@@ -2518,6 +2920,12 @@ async function init() {
     if (!has) state.composer.presetMs = state.status.presets[0].ms;
   }
   populateTimezoneSelect();
+  const savedPrefs = readComposerPrefs();
+  if (savedPrefs) {
+    applyComposerPrefs(savedPrefs);
+    populateTimezoneSelect();
+    setWorkWindowTimezone(savedPrefs.workWindow.tz);
+  }
   renderDurationPresets();
   renderComposerTargets();
 

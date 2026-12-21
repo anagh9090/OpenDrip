@@ -325,6 +325,25 @@ export function createApp({ config, now = () => Date.now() }) {
       if (!doc) throw new HttpError(404, 'Document not found.');
       return sendJson(res, 200, { doc: { id: doc.id, title: doc.title, content: doc.content, words: countWords(doc.content), createdAt: doc.created_at, updatedAt: doc.updated_at } });
     }
+    if (m && method === 'PATCH') {
+      const id = decodeParam(m[1]);
+      const doc = store.getDoc(id);
+      if (!doc) throw new HttpError(404, 'Document not found.');
+      const body = await readJsonBody(req);
+      const raw = typeof body.title === 'string' ? body.title.trim() : '';
+      if (!raw) throw new HttpError(400, 'Document title cannot be empty.');
+      const title = takeGraphemes(raw, 120);
+      const stamp = now();
+      store.updateDoc(id, { title, updated_at: stamp });
+      // Keep drip cards and detail headers in step with the renamed document.
+      for (const drip of store.listDripsByTarget('local', id)) {
+        store.updateDrip(drip.id, { doc_title: title });
+      }
+      const updated = store.getDoc(id);
+      return sendJson(res, 200, {
+        doc: { id: updated.id, title: updated.title, content: updated.content, words: countWords(updated.content), createdAt: updated.created_at, updatedAt: updated.updated_at },
+      });
+    }
     if (m && method === 'DELETE') {
       const id = decodeParam(m[1]);
       const doc = store.getDoc(id);

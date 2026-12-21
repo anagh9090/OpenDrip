@@ -185,7 +185,7 @@ export function icon(name, cls = '') {
 
 /* --------------------------------- toasts -------------------------------- */
 
-export function toast(message, kind = 'info', timeout = 3600) {
+export function toast(message, kind = 'info', timeout = 3600, action = null) {
   let wrap = document.getElementById('toasts');
   if (!wrap) {
     wrap = document.createElement('div');
@@ -198,18 +198,38 @@ export function toast(message, kind = 'info', timeout = 3600) {
   el.className = `toast${kind === 'error' ? ' is-error' : kind === 'success' ? ' is-success' : ''}`;
   el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
   const iconName = kind === 'error' ? 'alert' : kind === 'success' ? 'check' : 'info';
-  el.innerHTML = `${icon(iconName)}<span></span>`;
-  el.querySelector('span').textContent = message;
+  el.innerHTML = `${icon(iconName)}<span class="toast-msg"></span>`;
+  el.querySelector('.toast-msg').textContent = message;
   wrap.append(el);
+  let timer = 0;
   const remove = () => {
+    clearTimeout(timer);
     el.classList.add('is-leaving');
     setTimeout(() => el.remove(), 220);
   };
-  const timer = setTimeout(remove, timeout);
-  el.addEventListener('click', () => {
+  const arm = () => {
     clearTimeout(timer);
-    remove();
-  });
+    timer = setTimeout(remove, timeout);
+  };
+  if (action && action.label && typeof action.onClick === 'function') {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'toast-action';
+    btn.textContent = action.label;
+    btn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      remove();
+      action.onClick();
+    });
+    el.append(btn);
+  }
+  arm();
+  // Give people time to reach an Undo button.
+  el.addEventListener('pointerenter', () => clearTimeout(timer));
+  el.addEventListener('pointerleave', arm);
+  el.addEventListener('focusin', () => clearTimeout(timer));
+  el.addEventListener('focusout', arm);
+  el.addEventListener('click', remove);
 }
 
 /* -------------------------------- dialogs -------------------------------- */
