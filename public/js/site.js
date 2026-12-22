@@ -367,8 +367,8 @@ if (demo) {
 
 /* ----------------------------- scroll scenes ---------------------------- */
 /* Native scroll only. Each scene is a tall section with a sticky stage; a rAF handler reads the
-   section's progress and writes transform/opacity on its parts. Wide screens with motion allowed
-   get .is-live; phones, reduced motion and no-JS keep the finished composition (.is-rest). */
+   section's progress and writes transform/opacity/stroke on its parts. Wide screens with motion
+   allowed get .is-live; phones, reduced motion and no-JS keep the finished composition (.is-rest). */
 
 const sceneSections = [...document.querySelectorAll(".scene")];
 if (sceneSections.length) {
@@ -407,113 +407,164 @@ if (sceneSections.length) {
     };
   };
 
-  /* Scene A — the draft unfolds from the droplet, words land, one typo is fixed. */
-  const buildLand = (section) => {
+  /* Scene 1 — one hour of a drip: the path draws, the rider moves, the page is written,
+     one typo is made and repaired. */
+  const buildCorridor = (section) => {
     const st = tracker();
-    const words = [...section.querySelectorAll(".land-word")];
-    const paper = section.querySelector(".land-paper");
-    const drop = section.querySelector(".land-drop");
-    const bar = section.querySelector(".land-bar span");
-    const typoWord = section.querySelector(".land-word--typo");
-    const lwTypo = section.querySelector(".lw-typo");
-    const lwFix = section.querySelector(".lw-fix");
+    const path = section.querySelector(".corridor-ink");
+    const nodes = [...section.querySelectorAll(".corridor-node")];
+    const rider = section.querySelector(".corridor-rider");
+    const words = [...section.querySelectorAll(".cor-word")];
+    const typoWord = section.querySelector(".cor-word--typo");
+    const cwTypo = section.querySelector(".cw-typo");
+    const cwFix = section.querySelector(".cw-fix");
+    const bar = section.querySelector(".cor-bar span");
+    const log = [...section.querySelectorAll(".corridor-log li")];
     const states = {
-      draft: section.querySelector(".land-state--draft"),
-      fix: section.querySelector(".land-state--fix"),
-      done: section.querySelector(".land-state--done"),
+      draft: section.querySelector(".cor-state--draft"),
+      fix: section.querySelector(".cor-state--fix"),
+      done: section.querySelector(".cor-state--done"),
     };
-    const beats = [...section.querySelectorAll(".land-beats li")];
-    const beatTimes = [[0.12, 0.26], [0.46, 0.56], [0.79, 0.87]];
+    const clock = section.querySelector("[data-cor-clock]");
+    const countEl = section.querySelector("[data-cor-count]");
+    const total = words.length;
+    const startMin = 9 * 60;
+    const endMin = 10 * 60;
+    let lastMinute = -1;
+    let lastCount = -1;
+
+    const length = path.getTotalLength();
+    const pointAt = (f) => path.getPointAtLength(length * clamp01(f));
+    const placeRider = (f) => {
+      const pt = pointAt(f);
+      rider.setAttribute("transform", `translate(${pt.x.toFixed(2)} ${pt.y.toFixed(2)})`);
+    };
+    const placeNodes = () => {
+      nodes.forEach((node) => {
+        const pt = pointAt(Number(node.dataset.at));
+        node.setAttribute("transform", `translate(${pt.x.toFixed(2)} ${pt.y.toFixed(2)})`);
+      });
+    };
+    placeNodes();
+    placeRider(1);
+
+    const wordWindow = (k) => {
+      if (k === 0) return [0.05, 0.09];
+      if (k === 1) return [0.09, 0.13];
+      if (k === 2) return [0.29, 0.335];
+      if (k <= 10) {
+        const start = 0.43 + (k - 3) * 0.021;
+        return [start, start + 0.038];
+      }
+      const start = 0.575 + (k - 11) * 0.019;
+      return [start, start + 0.036];
+    };
 
     const update = (p) => {
-      /* 0–0.20: the paper swings flat and grows; the droplet recedes behind it */
-      const u = seg(p, 0, 0.2);
-      st.fade(paper, 1, `translate3d(0, ${mix(42, 0, u).toFixed(2)}px, 0) rotateX(${mix(24, 0, u).toFixed(2)}deg) scale(${mix(0.72, 1, u).toFixed(4)})`);
-      const d = seg(p, 0, 0.26);
-      st.fade(drop, mix(0.9, 0.16, d), `translate3d(0, -50%, 0) scale(${mix(1.08, 0.9, d).toFixed(4)})`);
-
-      /* 0.13–0.79: 22 words land in bursts; word 11 arrives as "teh" */
-      words.forEach((word, k) => {
-        let start;
-        let end;
-        if (k <= 11) {
-          start = 0.13 + k * 0.026;
-          end = start + 0.045;
-        } else {
-          start = 0.53 + (k - 12) * 0.024;
-          end = start + 0.045;
-        }
-        const w = seg(p, start, end);
-        st.put(word, w, `translate3d(0, ${mix(0.55, 0, w).toFixed(3)}em, 0)`);
+      /* 0.05–0.93: the path inks itself and the rider rides it */
+      const u = seg(p, 0.05, 0.93, lin);
+      path.style.strokeDashoffset = String(1 - u);
+      placeRider(u);
+      nodes.forEach((node) => {
+        node.classList.toggle("is-on", u >= Number(node.dataset.at) - 0.004);
       });
 
-      /* 0.46–0.52: "teh" lifts out, "the" lands in its place */
-      const out = seg(p, 0.46, 0.487, easeIn);
-      const inn = seg(p, 0.49, 0.522);
-      st.put(lwTypo, 1 - out, `translate3d(0, ${(-out * 0.55).toFixed(3)}em, 0)`);
-      st.put(lwFix, inn, `translate3d(0, ${mix(0.55, 0, inn).toFixed(3)}em, 0)`);
+      /* words land in bursts; the third word arrives as "teh" */
+      let settled = 0;
+      words.forEach((word, k) => {
+        if (k === 2) return;
+        const [a, b] = wordWindow(k);
+        const f = seg(p, a, b);
+        st.put(word, f, `translate3d(0, ${mix(0.5, 0, f).toFixed(3)}em, 0)`);
+        if (p >= b) settled += 1;
+      });
 
-      /* progress strip, 1:1 with the words landing */
-      const barScale = seg(p, 0.13, 0.8, lin);
-      st.fade(bar, 1, `scaleX(${barScale.toFixed(4)})`);
+      /* "teh" lifts out, "the" lands in its place */
+      const tIn = seg(p, 0.29, 0.335);
+      const tOut = seg(p, 0.335, 0.385, easeIn);
+      const tFix = seg(p, 0.385, 0.43);
+      st.put(cwTypo, tIn * (1 - tOut), `translate3d(0, ${(mix(0.5, 0, tIn) - tOut * 0.5).toFixed(3)}em, 0)`);
+      st.put(cwFix, tFix, `translate3d(0, ${mix(0.5, 0, tFix).toFixed(3)}em, 0)`);
+      if (p >= 0.43) settled += 1;
 
-      /* status chip: Drafting → Fixed a typo → Complete */
-      const toFix = seg(p, 0.445, 0.465);
-      const toDone = seg(p, 0.79, 0.81);
+      if (settled !== lastCount) {
+        lastCount = settled;
+        if (countEl) countEl.textContent = String(settled);
+      }
+
+      const minute = Math.round(mix(startMin, endMin, u));
+      if (minute !== lastMinute) {
+        lastMinute = minute;
+        if (clock) clock.textContent = `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`; /* taste-skill-ignore — a clock */
+      }
+
+      st.fade(bar, 1, `scaleX(${seg(p, 0.05, 0.84, lin).toFixed(4)})`);
+
+      const toFix = seg(p, 0.32, 0.35);
+      const toDone = seg(p, 0.84, 0.87);
       st.put(states.draft, 1 - toFix);
       st.put(states.fix, toFix * (1 - toDone));
       st.put(states.done, toDone);
 
-      /* 0.12–0.42: the three beats in the left column light up as they happen */
-      beats.forEach((beat, i) => {
-        const lit = seg(p, beatTimes[i][0], beatTimes[i][1]);
-        st.fade(beat, 0.42 + 0.58 * lit);
+      log.forEach((item) => {
+        const on = p >= Number(item.dataset.at);
+        if (item.classList.contains("is-on") !== on) item.classList.toggle("is-on", on);
+        st.fade(item, on ? 1 : 0.36);
       });
     };
 
-    const clear = () => st.clear();
+    const clear = () => {
+      st.clear();
+      path.style.strokeDashoffset = "";
+      placeRider(1);
+      nodes.forEach((node) => node.classList.remove("is-on"));
+      log.forEach((item) => item.classList.remove("is-on"));
+      lastMinute = -1;
+      lastCount = -1;
+    };
     return { update, clear };
   };
 
-  /* Scene B — the sentence is written word by word, one typo fixed, then unmade for the finale. */
-  const buildSlowly = (section) => {
+  /* Scene 2 — the sentence is written, one typo fixed, then it resolves into an edge-to-edge
+     wordmark. The wordmark is measured to the container by fitText below. */
+  const buildFinale = (section) => {
     const st = tracker();
-    const drop = section.querySelector(".slowly-drop");
-    const words = [...section.querySelectorAll(".sw")];
-    const tops = words.map((w) => w.querySelector(".sw-top"));
-    const typoWord = section.querySelector(".sw--typo");
-    const typoTop = typoWord.querySelector(".sw-top");
-    const typoLayer = typoWord.querySelector(".sw-typo");
-    const finale = section.querySelector(".slowly-finale");
+    const drop = section.querySelector(".finale-drop");
+    const quote = section.querySelector(".fin-quote");
+    const words = [...section.querySelectorAll(".fin-word")];
+    const tops = words.map((word) => word.querySelector(".fin-top"));
+    const typoWord = section.querySelector(".fin-word--typo");
+    const typoTop = typoWord.querySelector(".fin-top");
+    const typoLayer = typoWord.querySelector(".fin-typo");
+    const close = section.querySelector(".finale-close");
+    const wordmark = section.querySelector(".finale-wordmark");
+    const cta = section.querySelector(".finale-cta");
     const states = {
-      draft: section.querySelector(".slow-state--draft"),
-      fix: section.querySelector(".slow-state--fix"),
-      done: section.querySelector(".slow-state--done"),
+      draft: section.querySelector(".fin-state--draft"),
+      fix: section.querySelector(".fin-state--fix"),
+      done: section.querySelector(".fin-state--done"),
     };
-    const countEl = section.querySelector("[data-slow-count]");
+    const countEl = section.querySelector("[data-fin-count]");
     let lastCount = -1;
 
     const windowFor = (n) => {
-      if (n === 0) return [0.05, 0.095];
-      if (n === 1) return [0.095, 0.14];
-      if (n === 2) return [0.262, 0.302];
-      if (n === 3) return [0.302, 0.346];
-      const start = 0.346 + (n - 4) * 0.042;
-      return [start, start + 0.046];
+      if (n === 0) return [0.04, 0.085];
+      if (n === 1) return [0.085, 0.13];
+      if (n === 2) return [0.25, 0.295];
+      if (n === 3) return [0.295, 0.34];
+      const start = 0.34 + (n - 4) * 0.045;
+      return [start, start + 0.05];
     };
     const settledAt = words.map((_, n) => windowFor(n)[1]);
 
     const update = (p) => {
-      /* backdrop droplet drifts a little for depth */
       st.fade(drop, 1, `translate3d(0, ${mix(6, -6, p).toFixed(2)}%, 0) scale(${mix(1.03, 1, p).toFixed(4)})`);
 
-      /* status line: Drafting · N of 11 words → Fixed a typo → Complete */
       const toFix = seg(p, 0.185, 0.205);
-      const toDone = seg(p, 0.64, 0.66);
-      const stOut = seg(p, 0.755, 0.78);
+      const toDone = seg(p, 0.60, 0.625);
       st.put(states.draft, 1 - toFix);
       st.put(states.fix, toFix * (1 - toDone));
-      st.put(states.done, toDone * (1 - stOut));
+      st.put(states.done, toDone);
 
       let settled = 0;
       for (let n = 0; n < settledAt.length; n++) if (p >= settledAt[n]) settled += 1;
@@ -529,7 +580,6 @@ if (sceneSections.length) {
         st.fade(tops[n], f, `translate3d(0, ${mix(0.14, 0, f).toFixed(3)}em, 0)`);
       }
 
-      /* word 2: "teh" lands, is struck out and lifts away before "the" settles in */
       const tIn = seg(p, 0.145, 0.19);
       const tOut = seg(p, 0.235, 0.262, easeIn);
       const tFix = seg(p, 0.262, 0.302);
@@ -538,27 +588,31 @@ if (sceneSections.length) {
       st.put(typoLayer, tIn * (1 - tOut), `translate3d(0, ${(mix(0.14, 0, tIn) - tOut * 0.5).toFixed(3)}em, 0)`);
       st.fade(typoTop, tFix, `translate3d(0, ${mix(0.5, 0, tFix).toFixed(3)}em, 0)`);
 
-      /* 0.755–0.885: the finished sentence is unmade, word by word */
-      for (let n = 0; n < words.length; n++) {
-        const start = 0.755 + n * 0.008;
-        const u = seg(p, start, start + 0.05, easeIn);
-        st.put(words[n], 1 - u, `translate3d(0, ${(-u * 0.12).toFixed(3)}em, 0) scale(${(1 - 0.08 * u).toFixed(4)})`);
+      /* the sentence lifts away, the wordmark is revealed from the baseline up */
+      const out = seg(p, 0.62, 0.70, easeIn);
+      st.put(quote, 1 - out, `translate3d(0, ${(-out * 30).toFixed(2)}px, 0)`);
+
+      const reveal = seg(p, 0.66, 0.82);
+      st.put(close, reveal > 0 ? 1 : 0, `translate3d(0, ${mix(24, 0, reveal).toFixed(2)}px, 0)`);
+      if (wordmark) {
+        const clip = reveal >= 0.999 ? "" : `inset(0 0 ${(100 - reveal * 100).toFixed(2)}% 0)`;
+        if (wordmark.style.clipPath !== clip) wordmark.style.clipPath = clip;
       }
 
-      /* 0.885–0.945: the finale is made in its place */
-      const fin = seg(p, 0.885, 0.945);
-      st.put(finale, fin, `translate3d(0, ${mix(26, 0, fin).toFixed(2)}px, 0)`);
+      const ctaIn = seg(p, 0.82, 0.92);
+      st.put(cta, ctaIn, `translate3d(0, ${mix(16, 0, ctaIn).toFixed(2)}px, 0)`);
     };
 
     const clear = () => {
       st.clear();
+      if (wordmark) wordmark.style.clipPath = "";
       typoWord.classList.remove("is-typo");
       lastCount = -1;
     };
     return { update, clear };
   };
 
-  const sceneBuilders = { land: buildLand, slowly: buildSlowly };
+  const sceneBuilders = { corridor: buildCorridor, finale: buildFinale };
   const sceneInstances = [];
   sceneSections.forEach((section) => {
     const build = sceneBuilders[section.dataset.scene];
@@ -607,6 +661,48 @@ if (sceneSections.length) {
   applySceneMode();
 }
 
+/* --------------------------- measured wordmark -------------------------- */
+/* Size the closing wordmark to the container by measurement, not by a vw guess. */
+
+const fitText = (el) => {
+  if (!el) return;
+  const parent = el.parentElement;
+  if (!parent) return;
+  const PROBE = 100;
+  const fit = () => {
+    /* under reduced motion a global transition-duration !important rule would make the
+       computed width lag one tick behind the probe size, so switch it off while measuring */
+    const prevDuration = el.style.getPropertyValue("transition-duration");
+    const prevPriority = el.style.getPropertyPriority("transition-duration");
+    el.style.setProperty("transition-duration", "0s", "important");
+    el.style.fontSize = `${PROBE}px`;
+    void el.offsetWidth;
+    const cs = getComputedStyle(parent);
+    const available = parent.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const natural = el.offsetWidth;
+    if (natural > 0 && available > 0) el.style.fontSize = `${(PROBE * available) / natural}px`;
+    if (prevDuration) el.style.setProperty("transition-duration", prevDuration, prevPriority);
+    else el.style.removeProperty("transition-duration");
+  };
+  fit();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+  if ("ResizeObserver" in window) {
+    let lastWidth = parent.clientWidth;
+    const ro = new ResizeObserver(() => {
+      const w = parent.clientWidth;
+      if (w !== lastWidth) {
+        lastWidth = w;
+        fit();
+      }
+    });
+    ro.observe(parent);
+  } else {
+    window.addEventListener("resize", fit, { passive: true });
+  }
+};
+
+fitText(document.querySelector(".finale-wordmark"));
+
 /* ------------------------------ scroll reveals -------------------------- */
 
 const revealItems = [];
@@ -624,7 +720,7 @@ addReveal(document.querySelector(".faq-head"), 0);
 addReveal(document.querySelector(".cta-copy"), 0);
 addReveal(document.querySelector(".cta-demo"), 80);
 document.querySelectorAll(".foot-col").forEach((el, i) => addReveal(el, Math.min(i * 60, 240)));
-addReveal(document.querySelector(".foot-contact"), 60);
+addReveal(document.querySelector(".foot-brand"), 0);
 addReveal(document.querySelector(".foot-bottom"), 60);
 
 if (revealItems.length) {
