@@ -1,5 +1,5 @@
 /* OpenDrip marketing site: progressive enhancement only.
-   Every section works without JS; this adds the live touches. */
+   Every section reads without JS; this adds the live touches. */
 
 "use strict";
 
@@ -57,6 +57,7 @@ if (showFrame) {
     const key = tab.dataset.show;
     const active = document.getElementById(`show-panel-${key}`);
     panels.forEach((panel) => { panel.hidden = panel !== active; });
+    document.dispatchEvent(new CustomEvent("showcase:select", { detail: { key } }));
 
     const theme = tab.dataset.theme || "blue";
     if (showFrame.dataset.theme !== theme) showFrame.dataset.theme = theme;
@@ -92,6 +93,153 @@ if (showFrame) {
 
   const initial = Math.max(0, tabs.findIndex((tab) => tab.getAttribute("aria-selected") === "true"));
   select(initial, { animate: false });
+}
+
+/* ------------------------ scrubbable timelapse -------------------------- */
+/* The "Scrub the timelapse" tab is a working miniature: drag or arrow through the timeline,
+   play it back, or jump to the live edge. The paper preview follows word by word. */
+
+const tlRoot = document.querySelector("[data-tl]");
+if (tlRoot) {
+  const panel = tlRoot.closest(".show-panel");
+  const scrub = document.getElementById("tl-scrub");
+  const playBtn = document.getElementById("tl-play");
+  const jumpBtn = document.getElementById("tl-jump");
+  const posEl = document.getElementById("tl-pos");
+  const statusEl = document.getElementById("tl-status");
+  const statusText = statusEl ? statusEl.querySelector("[data-tl-status]") : null;
+  const live = [...document.querySelectorAll("[data-tl-para]")];
+  const ghost = panel ? panel.querySelector(".sp-paper-ghost") : null;
+  const source = ghost
+    ? [...ghost.querySelectorAll(".sp-paper-text")].map((p) => p.textContent.trim().split(/\s+/))
+    : live.map((p) => p.textContent.trim().split(/\s+/));
+  const sampleWords = source.reduce((sum, words) => sum + words.length, 0);
+  const TOTAL_WORDS = 672;
+  const START_MIN = 9 * 60;
+  const TOTAL_MIN = 57 * 60 + 40; /* Day 1 09:00 → Day 3 18:40 */
+  const DURATION = 6200;
+
+  let value = scrub ? Number(scrub.value) || 0 : 44;
+  let frame = 0;
+  let playing = false;
+  const caret = document.createElement("span");
+  caret.className = "sp-caret";
+  caret.setAttribute("aria-hidden", "true");
+  const pad = (n) => String(n).padStart(2, "0"); /* taste-skill-ignore — a clock */
+
+  const stamp = () => {
+    const mins = Math.round(START_MIN + (TOTAL_MIN * value) / 100);
+    const day = Math.floor(mins / 1440) + 1;
+    const rem = mins % 1440;
+    return `Day ${day} · ${pad(Math.floor(rem / 60))}:${pad(rem % 60)}`;
+  };
+
+  const syncPlayLabel = () => {
+    if (!playBtn) return;
+    const label = playing ? "Pause timelapse" : value >= 100 ? "Replay timelapse from start" : "Play timelapse";
+    playBtn.setAttribute("aria-label", label);
+  };
+
+  const setPlaying = (on) => {
+    playing = on;
+    if (playBtn) playBtn.classList.toggle("is-playing", on);
+    syncPlayLabel();
+  };
+
+  const render = () => {
+    const pct = Math.round(value);
+    const atLive = pct >= 100;
+    const words = Math.round((TOTAL_WORDS * value) / 100);
+    tlRoot.style.setProperty("--tl-p", `${value.toFixed(2)}%`);
+    if (scrub) {
+      scrub.value = String(pct);
+      scrub.setAttribute("aria-valuetext", `${stamp()}, ${pct}% — ${words} of ${TOTAL_WORDS} words`);
+    }
+    if (posEl) posEl.textContent = stamp();
+    if (statusEl) statusEl.classList.toggle("is-live", atLive);
+    if (statusText) statusText.textContent = atLive ? "At live edge" : "Viewing history";
+    if (jumpBtn) jumpBtn.disabled = atLive;
+
+    let remaining = Math.round((sampleWords * value) / 100);
+    live.forEach((p, i) => {
+      const wordsInPara = source[i] || [];
+      const take = Math.max(0, Math.min(wordsInPara.length, remaining));
+      remaining -= take;
+      p.textContent = wordsInPara.slice(0, take).join(" ");
+      p.hidden = take === 0;
+    });
+    if (!atLive) {
+      const lastVisible = [...live].reverse().find((p) => !p.hidden);
+      if (lastVisible) lastVisible.append(caret);
+    }
+    if (!playing) syncPlayLabel();
+  };
+
+  const stop = () => {
+    if (frame) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+    }
+    if (playing) setPlaying(false);
+    syncPlayLabel();
+  };
+
+  const setValue = (next) => {
+    value = Math.max(0, Math.min(100, Number(next) || 0));
+    render();
+  };
+
+  const tick = (from, started, span) => {
+    const t = Math.min(1, (performance.now() - started) / span);
+    setValue(from + (100 - from) * t);
+    if (t < 1 && playing) {
+      frame = requestAnimationFrame(() => tick(from, started, span));
+    } else {
+      frame = 0;
+      setPlaying(false);
+      syncPlayLabel();
+    }
+  };
+
+  const play = () => {
+    if (prefersReduced()) {
+      stop();
+      setValue(100);
+      return;
+    }
+    if (value >= 100) setValue(0);
+    stop();
+    setPlaying(true);
+    const from = value;
+    const started = performance.now();
+    const span = Math.max(160, (DURATION * (100 - from)) / 100);
+    frame = requestAnimationFrame(() => tick(from, started, span));
+  };
+
+  if (scrub) {
+    scrub.addEventListener("input", () => {
+      stop();
+      setValue(Number(scrub.value));
+    });
+  }
+  if (playBtn) {
+    playBtn.addEventListener("click", () => {
+      if (playing) stop();
+      else play();
+    });
+  }
+  if (jumpBtn) {
+    jumpBtn.addEventListener("click", () => {
+      stop();
+      setValue(100);
+      if (playBtn) playBtn.focus({ preventScroll: true });
+    });
+  }
+  document.addEventListener("showcase:select", (event) => {
+    if (!event.detail || event.detail.key !== "timelapse") stop();
+  });
+  window.addEventListener("pagehide", stop);
+  setValue(value);
 }
 
 /* ---------------------------- how it works ------------------------------ */
@@ -360,9 +508,40 @@ if (demo) {
 
   if (startBtn) startBtn.addEventListener("click", startDemo);
   window.addEventListener("pagehide", () => {
+    if (!running) return;
     clearRun();
     running = false;
+    if (startBtn) startBtn.disabled = false;
+    if (startText) startText.textContent = "Start dripping";
+    if (stateWrap) stateWrap.classList.remove("is-live");
+    if (stateText) stateText.textContent = "Paused";
   });
+}
+
+/* ------------------------- active section nav --------------------------- */
+/* Mark the nav link for the section crossing the upper-middle of the viewport. */
+
+const navLinks = [...document.querySelectorAll('.site-nav a[href^="#"]')];
+if (navLinks.length && "IntersectionObserver" in window) {
+  const targets = navLinks
+    .map((link) => ({ link, section: document.querySelector(link.getAttribute("href")) }))
+    .filter((item) => item.section);
+  const inBand = new Set();
+  const syncNav = () => {
+    const current = targets.find((item) => inBand.has(item.section));
+    targets.forEach(({ link, section }) => {
+      if (current && section === current.section) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    });
+  };
+  const navObserver = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting) inBand.add(entry.target);
+      else inBand.delete(entry.target);
+    });
+    syncNav();
+  }, { rootMargin: "-25% 0px -65% 0px", threshold: 0 });
+  targets.forEach(({ section }) => navObserver.observe(section));
 }
 
 /* ----------------------------- scroll scenes ---------------------------- */

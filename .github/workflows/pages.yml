@@ -6,6 +6,7 @@ on:
     paths:
       - 'public/index.html'
       - 'public/favicon.svg'
+      - 'public/og-image.png'
       - 'public/css/site.css'
       - 'public/js/site.js'
       - 'public/fonts/**'
@@ -30,7 +31,7 @@ jobs:
       - name: Stage the static site
         run: |
           mkdir -p _site/css _site/js
-          cp public/index.html public/favicon.svg _site/
+          cp public/index.html public/favicon.svg public/og-image.png _site/
           cp public/css/site.css _site/css/
           cp public/js/site.js _site/js/
           cp -R public/fonts _site/fonts

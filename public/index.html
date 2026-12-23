@@ -3,12 +3,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
   <title>OpenDrip · Paste a draft. It types itself in.</title>
-  <meta name="description" content="OpenDrip writes your draft into Google Docs or a local document a few words at a time, from a minute to thirty days. Free, self-hosted, MIT licensed, one file, no account.">
+  <meta name="description" content="OpenDrip retypes your draft into Google Docs or a local document a few words at a time, from a minute to thirty days. Free, self-hosted, MIT licensed, one file, no account.">
+  <link rel="canonical" href="https://anagh9090.github.io/OpenDrip/">
   <meta name="theme-color" content="#e8eaec">
+  <meta property="og:site_name" content="OpenDrip">
   <meta property="og:title" content="OpenDrip · Paste a draft. It types itself in.">
   <meta property="og:description" content="Free, self-hosted paced writing for Google Docs and local documents. One file, zero dependencies, MIT licensed.">
   <meta property="og:type" content="website">
+  <meta property="og:url" content="https://anagh9090.github.io/OpenDrip/">
+  <meta property="og:image" content="https://anagh9090.github.io/OpenDrip/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="OpenDrip — Paste a draft. It types itself in. A blue droplet holding a writing preview.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="OpenDrip · Paste a draft. It types itself in.">
+  <meta name="twitter:description" content="Free, self-hosted paced writing for Google Docs and local documents. One file, zero dependencies, MIT licensed.">
+  <meta name="twitter:image" content="https://anagh9090.github.io/OpenDrip/og-image.png">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -348,20 +360,37 @@ OpenDrip v1.1.0
                     <span>Local doc · 672 words</span>
                   </div>
                 </div>
-                <span class="sp-status sp-status--viewing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/><path d="M12 8v4l3 2"/></svg>Viewing history</span>
+                <span class="sp-status sp-status--viewing" id="tl-status">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/><path d="M12 8v4l3 2"/></svg>
+                  <span data-tl-status>Viewing history</span>
+                </span>
               </div>
               <div class="sp-paper-wrap">
-                <div class="sp-paper">
+                <div class="sp-paper sp-paper--tl" id="tl-paper">
                   <p class="sp-paper-title">The quiet web</p>
-                  <p class="sp-paper-text">Some of the best writing on the internet was made slowly. A post that took a week to think through, a letter edited three times before it was sent, a journal entry written one paragraph at a time.</p>
-                  <p class="sp-paper-text">OpenDrip is a small experiment in that direction. Paste a draft, choose how long it should take to arrive, and the words appear in your document a few at a time, with pauses between sentences, the occasional slip of the fingers, and a careful revision before the end.<span class="sp-caret"></span></p>
+                  <div class="sp-paper-stack">
+                    <div class="sp-paper-ghost" aria-hidden="true">
+                      <p class="sp-paper-text">Some of the best writing on the internet was made slowly. A post that took a week to think through, a letter edited three times before it was sent, a journal entry written one paragraph at a time.</p>
+                      <p class="sp-paper-text">OpenDrip is a small experiment in that direction. Paste a draft, choose how long it should take to arrive, and the words appear in your document a few at a time, with pauses between sentences, the occasional slip of the fingers, and a careful revision before the end.</p>
+                    </div>
+                    <div class="sp-paper-live" data-tl-live>
+                      <p class="sp-paper-text" data-tl-para>Some of the best writing on the internet was made slowly. A post that took a week to think through, a letter edited three times before it was sent, a journal entry written one paragraph at a time.</p>
+                      <p class="sp-paper-text" data-tl-para>OpenDrip is a small experiment in that direction. Paste a draft, choose how long it should take to arrive, and the words appear in your document a few at a time, with pauses between sentences, the occasional slip of the fingers, and a careful revision before the end.</p>
+                    </div>
+                  </div>
                 </div>
               </div>
-              <div class="sp-tl">
-                <span class="sp-tl-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7V5z"/></svg></span>
-                <span class="sp-tl-rail"><span class="sp-tl-knob" style="left: 44%"></span></span>
-                <span class="sp-tl-pos">Day 2 · 14:05</span>
-                <span class="sp-tl-jump">Jump to live</span>
+              <div class="sp-tl" data-tl>
+                <button class="sp-tl-play" type="button" id="tl-play" aria-label="Play timelapse">
+                  <svg class="sp-tl-ico sp-tl-ico--play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7V5z"/></svg>
+                  <svg class="sp-tl-ico sp-tl-ico--pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.4v14H7zM13.6 5H17v14h-3.4z"/></svg>
+                </button>
+                <span class="sp-tl-rail">
+                  <input class="sp-tl-range" id="tl-scrub" type="range" min="0" max="100" step="1" value="44" aria-label="Scrub the timelapse">
+                  <span class="sp-tl-knob" aria-hidden="true"></span>
+                </span>
+                <span class="sp-tl-pos" id="tl-pos">Day 2 · 10:22</span>
+                <button class="sp-tl-jump" type="button" id="tl-jump">Jump to live</button>
               </div>
             </div>
 
@@ -370,7 +399,7 @@ OpenDrip v1.1.0
               <div class="sp-hist-head">
                 <div>
                   <span class="ui-label">Version history</span>
-                  <strong class="sp-hist-count">12 moments</strong>
+                  <strong class="sp-hist-count">8 moments</strong>
                 </div>
                 <span class="sp-hist-latest">Latest</span>
               </div>
@@ -382,7 +411,7 @@ OpenDrip v1.1.0
                 <li><span class="sp-hist-time">10:20</span><span class="sp-hist-dot sp-hist-dot--rev"></span><div><strong>Revision sweep</strong><span>Retyped “made slowly”</span></div></li>
                 <li><span class="sp-hist-time">11:02</span><span class="sp-hist-dot sp-hist-dot--pause"></span><div><strong>Paused</strong><span>Picked up where it left off</span></div></li>
                 <li><span class="sp-hist-time">11:05</span><span class="sp-hist-dot"></span><div><strong>Resumed writing</strong><span>+28 words</span></div></li>
-                <li><span class="sp-hist-time">12:00</span><span class="sp-hist-dot sp-hist-dot--done"></span><div><strong>Completed</strong><span>672 words · 3 hidden by crop</span></div></li>
+                <li><span class="sp-hist-time">12:00</span><span class="sp-hist-dot sp-hist-dot--done"></span><div><strong>Completed</strong><span>672 words · delivered as drafted</span></div></li>
               </ol>
             </div>
 
@@ -535,7 +564,7 @@ OpenDrip v1.1.0
                   <span class="sf-tcheck"></span>
                 </div>
               </div>
-              <p class="sf-hint"><span class="ui-dot"></span>Google Docs isn't connected yet. Local documents work instantly.</p>
+              <p class="sf-hint"><span class="ui-dot"></span>Connect Google Docs in Settings, or start with a local doc right now.</p>
             </div>
 
             <!-- Stage 3: watch it drip in -->
@@ -637,17 +666,24 @@ OpenDrip v1.1.0
           </details>
           <details class="faq-item" name="faq">
             <summary>
+              <span class="faq-q">Is this an AI writer?</span>
+              <span class="faq-plus" aria-hidden="true"><i></i><i></i></span>
+            </summary>
+            <p class="faq-a">No. OpenDrip never generates, rewrites or paraphrases. It types the draft you wrote, and the finished document is exactly your copy. Think of it as a pacing tool, not a ghostwriter.</p>
+          </details>
+          <details class="faq-item" name="faq">
+            <summary>
               <span class="faq-q">How long can a drip take?</span>
               <span class="faq-plus" aria-hidden="true"><i></i><i></i></span>
             </summary>
-            <p class="faq-a">From 1 minute to 30 days, with custom values in between. Run as many drips at once as you like, schedule one for later, or keep writing to a work window in your timezone.</p>
+            <p class="faq-a">From 1 minute to 30 days: eight presets from 30 minutes to 7 days, or any custom value in between. Run as many drips at once as you like, schedule one for later, or keep writing to a work window in your timezone.</p>
           </details>
           <details class="faq-item" name="faq">
             <summary>
               <span class="faq-q">Which platforms are supported?</span>
               <span class="faq-plus" aria-hidden="true"><i></i><i></i></span>
             </summary>
-            <p class="faq-a">Single-file executables for Linux x64, macOS on Apple silicon and Intel, and Windows x64. Or run from source with Node.js 22.13 or newer, or with Docker Compose.</p>
+            <p class="faq-a">Single-file executables for Linux x64, macOS on Apple silicon and Intel, and Windows x64. Or run from source with Node.js 22.13 or newer (24 LTS recommended), or with Docker Compose.</p>
           </details>
         </div>
       </div>
@@ -661,14 +697,14 @@ OpenDrip v1.1.0
           <h2 class="cta-title" id="cta-title"><span>Start your</span><span>first drip.</span></h2>
           <p class="cta-lead">Press Start dripping to watch a title land right here. Then take the one file home. Free, MIT licensed, no account.</p>
           <div class="cta-downloads">
-            <span class="cta-dl-label">Download v1.1.0</span>
+            <span class="cta-dl-label">Download v1.1.0 <span>One file per platform</span></span>
             <ul class="cta-dl-list">
-              <li><a href="https://github.com/anagh9090/OpenDrip/releases/download/v1.1.0/opendrip-linux-x64" rel="noopener">Linux x64</a></li>
-              <li><a href="https://github.com/anagh9090/OpenDrip/releases/download/v1.1.0/opendrip-macos-arm64" rel="noopener">macOS Apple silicon</a></li>
-              <li><a href="https://github.com/anagh9090/OpenDrip/releases/download/v1.1.0/opendrip-macos-x64" rel="noopener">macOS Intel</a></li>
-              <li><a href="https://github.com/anagh9090/OpenDrip/releases/download/v1.1.0/opendrip-windows-x64.exe" rel="noopener">Windows x64</a></li>
-              <li><a href="https://github.com/anagh9090/OpenDrip/releases/tag/v1.1.0" rel="noopener">All releases</a></li>
+              <li><a href="https://github.com/anagh9090/OpenDrip/releases/download/v1.1.0/opendrip-linux-x64" rel="noopener"><span><span class="cta-dl-os">Linux</span><span class="cta-dl-arch">x64</span></span><svg class="cta-dl-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5v14M6 12.5l6 6 6-6"/></svg></a></li>
+              <li><a href="https://github.com/anagh9090/OpenDrip/releases/download/v1.1.0/opendrip-macos-arm64" rel="noopener"><span><span class="cta-dl-os">macOS</span><span class="cta-dl-arch">Apple silicon</span></span><svg class="cta-dl-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5v14M6 12.5l6 6 6-6"/></svg></a></li>
+              <li><a href="https://github.com/anagh9090/OpenDrip/releases/download/v1.1.0/opendrip-macos-x64" rel="noopener"><span><span class="cta-dl-os">macOS</span><span class="cta-dl-arch">Intel</span></span><svg class="cta-dl-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5v14M6 12.5l6 6 6-6"/></svg></a></li>
+              <li><a href="https://github.com/anagh9090/OpenDrip/releases/download/v1.1.0/opendrip-windows-x64.exe" rel="noopener"><span><span class="cta-dl-os">Windows</span><span class="cta-dl-arch">x64</span></span><svg class="cta-dl-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5v14M6 12.5l6 6 6-6"/></svg></a></li>
             </ul>
+            <a class="cta-dl-all" href="https://github.com/anagh9090/OpenDrip/releases" rel="noopener">All releases <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
           </div>
         </div>
 
@@ -700,7 +736,7 @@ OpenDrip v1.1.0
                 <p class="demo-paper-text"><span id="demo-paper-text"></span><span class="demo-caret" id="demo-caret"></span></p>
               </div>
               <div class="demo-status">
-                <span class="demo-state"><i class="ui-dot" id="demo-dot"></i><span id="demo-state-text">Dripping</span></span>
+                <span class="demo-state"><i class="ui-dot" id="demo-dot" aria-hidden="true"></i><span id="demo-state-text" role="status" aria-live="polite">Dripping</span></span>
                 <span class="demo-count" id="demo-count">0 / 11 words</span>
               </div>
               <div class="demo-bar"><span id="demo-bar-fill"></span></div>
@@ -741,7 +777,7 @@ OpenDrip v1.1.0
                 <span class="finale-wordmark" role="img" aria-label="OpenDrip">OpenDrip</span>
               </div>
               <div class="finale-cta">
-                <p class="finale-lead">Free, MIT licensed, one file. No account, no telemetry.</p>
+                <p class="finale-lead">Free, MIT licensed, one file. No AI, no account, no telemetry.</p>
                 <a class="btn btn-cream btn-lg" href="#get">Get OpenDrip
                   <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5v14M6 12.5l6 6 6-6"/></svg>
                 </a>
