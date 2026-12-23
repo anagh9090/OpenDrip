@@ -3,821 +3,368 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>OpenDrip · Paste a draft. It types itself in.</title>
-  <meta name="description" content="OpenDrip writes your draft into Google Docs or a local document a few words at a time, from a minute to thirty days. Free, self-hosted, MIT licensed, one file, no account.">
-  <meta name="theme-color" content="#e8eaec">
-  <meta property="og:title" content="OpenDrip · Paste a draft. It types itself in.">
-  <meta property="og:description" content="Free, self-hosted paced writing for Google Docs and local documents. One file, zero dependencies, MIT licensed.">
+  <title>OpenDrip · A draft that types itself.</title>
+  <meta name="description" content="OpenDrip types your draft into Google Docs or a local document, a few words at a time, from a minute to thirty days. Free, self-hosted, MIT licensed, one file, no account.">
+  <meta name="theme-color" content="#1c1c1c">
+  <meta property="og:title" content="OpenDrip · A draft that types itself.">
+  <meta property="og:description" content="Paced writing for Google Docs and local documents. Free, self-hosted, MIT licensed, one file.">
   <meta property="og:type" content="website">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/red-hat-display-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/red-hat-text-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/site.css">
+  <script src="js/site.js" defer></script>
 </head>
 <body id="top">
   <a class="skip-link" href="#main">Skip to content</a>
-  <svg class="pace-defs" width="0" height="0" aria-hidden="true" focusable="false">
-    <defs>
-      <g id="pace-ruler">
-        <line x1="0" y1="13" x2="1200" y2="13" stroke="currentColor" stroke-opacity=".2" vector-effect="non-scaling-stroke"/>
-        <g stroke="currentColor" stroke-opacity=".4" vector-effect="non-scaling-stroke">
-        <line x1="0" y1="5" x2="0" y2="21"/>
-        <line x1="80" y1="8" x2="80" y2="18"/>
-        <line x1="160" y1="8" x2="160" y2="18"/>
-        <line x1="240" y1="8" x2="240" y2="18"/>
-        <line x1="320" y1="5" x2="320" y2="21"/>
-        <line x1="400" y1="8" x2="400" y2="18"/>
-        <line x1="480" y1="8" x2="480" y2="18"/>
-        <line x1="560" y1="8" x2="560" y2="18"/>
-        <line x1="640" y1="5" x2="640" y2="21"/>
-        <line x1="720" y1="8" x2="720" y2="18"/>
-        <line x1="800" y1="8" x2="800" y2="18"/>
-        <line x1="880" y1="8" x2="880" y2="18"/>
-        <line x1="960" y1="5" x2="960" y2="21"/>
-        <line x1="1040" y1="8" x2="1040" y2="18"/>
-        <line x1="1120" y1="8" x2="1120" y2="18"/>
-        <line x1="1200" y1="8" x2="1200" y2="18"/>
-        </g>
-        <line x1="744" y1="3" x2="744" y2="23" stroke="currentColor" stroke-opacity=".85" stroke-width="2" vector-effect="non-scaling-stroke"/>
-      </g>
-    </defs>
-  </svg>
 
-  <!-- ================================ HEADER ================================ -->
-  <header class="site-head">
-    <div class="wrap head-inner">
-      <a class="wordmark" href="#top" aria-label="OpenDrip home">
-        <svg class="drop-glyph" viewBox="12 6 40 52" aria-hidden="true">
-          <path d="M32 10.5c7.6 9.5 15 17.3 15 26.6C47 46.8 40.3 53 32 53s-15-6.2-15-15.9c0-9.3 7.4-17.1 15-26.6Z" fill="currentColor"/>
-          <rect x="28.6" y="29.5" width="5.4" height="13" rx="2.7" class="drop-slit"/>
-        </svg>
-        <span class="wordmark-text">OpenDrip</span>
-      </a>
-      <nav class="site-nav" aria-label="Primary">
+  <!-- ================================ HERO ================================ -->
+  <header class="hero">
+    <nav class="hero-nav" aria-label="Primary">
+      <a class="wordmark" href="#top">OpenDrip</a>
+      <div class="hero-links">
         <a href="#features">Features</a>
-        <a href="#showcase">Inside a drip</a>
         <a href="#how">How it works</a>
         <a href="#faq">FAQ</a>
-      </nav>
-      <div class="head-actions">
-        <a class="head-app" href="app" data-app-link hidden>Open app</a>
-        <a class="btn btn-ink btn-sm" href="#get">Download</a>
+        <a href="app" data-app-link hidden>Open app</a>
       </div>
+      <a class="hero-menu" href="#site-menu">Menu</a>
+    </nav>
+
+    <h1 class="hero-title" id="hero-title">
+      <span class="hero-line"><span>A DRAFT THAT</span></span>
+      <span class="hero-line hero-line--two"><span>TYPES ITSELF.</span></span>
+    </h1>
+
+    <div class="hero-bottom">
+      <p class="hero-say">OpenDrip types your draft into Google Docs or a local document, slowly. Free, self-hosted, MIT licensed.</p>
+      <a class="hero-action" href="#get">Download</a>
     </div>
   </header>
 
   <main id="main">
-    <!-- ================================= HERO ================================= -->
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="hero-drop" aria-hidden="true">
-        <svg viewBox="12 6 40 52" preserveAspectRatio="xMidYMid meet">
-          <defs>
-            <clipPath id="hero-drop-clip">
-              <path d="M32 10.5c7.6 9.5 15 17.3 15 26.6C47 46.8 40.3 53 32 53s-15-6.2-15-15.9c0-9.3 7.4-17.1 15-26.6Z"/>
-            </clipPath>
-          </defs>
-          <path class="hero-drop-fill" d="M32 10.5c7.6 9.5 15 17.3 15 26.6C47 46.8 40.3 53 32 53s-15-6.2-15-15.9c0-9.3 7.4-17.1 15-26.6Z" fill="#2451f5"/>
-          <g clip-path="url(#hero-drop-clip)">
-            <path class="hero-drop-facet" d="M4 22 24 6h18L24 58H4Z" fill="#4f7bff"/>
-          </g>
-          <rect class="hero-drop-slit" x="28.6" y="29.5" width="5.4" height="13" rx="2.7" fill="#f0efeb"/>
-        </svg>
-      </div>
-      <div class="wrap hero-inner">
-        <div class="hero-copy">
-          <h1 class="hero-title" id="hero-title">
-            <span class="line"><span>Paste a draft.</span></span>
-            <span class="line"><span>It types itself in.</span></span>
-          </h1>
-          <p class="hero-lead">OpenDrip writes your text into Google Docs or a local document a few words at a time, from a minute to thirty days. Free, self-hosted, MIT licensed.</p>
-          <div class="hero-actions">
-            <a class="btn btn-ink btn-lg" href="#get">
-              Download OpenDrip
-              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5v14M6 12.5l6 6 6-6"/></svg>
-            </a>
-          </div>
-          <ul class="hero-facts">
-            <li><svg class="bullet-drop" viewBox="12 6 40 52" aria-hidden="true"><path d="M32 10.5c7.6 9.5 15 17.3 15 26.6C47 46.8 40.3 53 32 53s-15-6.2-15-15.9c0-9.3 7.4-17.1 15-26.6Z"/></svg>Free forever</li>
-            <li><svg class="bullet-drop" viewBox="12 6 40 52" aria-hidden="true"><path d="M32 10.5c7.6 9.5 15 17.3 15 26.6C47 46.8 40.3 53 32 53s-15-6.2-15-15.9c0-9.3 7.4-17.1 15-26.6Z"/></svg>MIT licensed</li>
-            <li><svg class="bullet-drop" viewBox="12 6 40 52" aria-hidden="true"><path d="M32 10.5c7.6 9.5 15 17.3 15 26.6C47 46.8 40.3 53 32 53s-15-6.2-15-15.9c0-9.3 7.4-17.1 15-26.6Z"/></svg>One file, no dependencies</li>
-          </ul>
-        </div>
-      </div>
-      <aside class="hero-paper" aria-hidden="true">
-        <div class="hero-paper-top"><span class="hero-paper-dot"></span><span>Local doc · 62%</span><span class="hero-paper-time">09:41</span></div>
-        <p class="hero-paper-text">Some of the best writing on the internet was made slowly.<span class="hero-caret"></span></p>
-        <div class="hero-paper-bar"><span></span></div>
-      </aside>
-    </section>
-
-    <!-- ========================= SCENE: THE CORRIDOR ========================= -->
-    <section class="scene scene--corridor" id="corridor" data-scene="corridor" aria-labelledby="corridor-title">
-      <div class="scene-stage corridor-stage">
-        <div class="wrap corridor-inner">
-          <div class="corridor-head">
-            <h2 class="corridor-title" id="corridor-title">One hour,<br>written in bursts.</h2>
-            <p class="corridor-readout" aria-hidden="true">
-              <span class="corridor-clock"><span data-cor-clock>10:00</span> / 10:00</span>
-              <span class="corridor-count"><span data-cor-count>24</span> of 24 words</span>
-            </p>
-          </div>
-
-          <div class="corridor-track">
-            <svg class="corridor-svg" viewBox="0 0 1100 160" aria-hidden="true" focusable="false">
-              <path class="corridor-ghost" d="M30 104 C150 104 190 104 260 86 C350 62 400 40 500 58 C600 76 650 118 760 110 C860 103 910 62 1010 66 C1040 67 1058 72 1070 76"/>
-              <path class="corridor-ink" d="M30 104 C150 104 190 104 260 86 C350 62 400 40 500 58 C600 76 650 118 760 110 C860 103 910 62 1010 66 C1040 67 1058 72 1070 76" pathLength="1"/>
-              <g class="corridor-node" data-at="0"><circle r="6"/></g>
-              <g class="corridor-node" data-at="0.30"><circle r="6"/></g>
-              <g class="corridor-node" data-at="0.38"><circle r="6"/></g>
-              <g class="corridor-node" data-at="0.68"><circle r="6"/></g>
-              <g class="corridor-node" data-at="0.99"><circle r="6"/></g>
-              <g class="corridor-rider"><circle class="corridor-rider-halo" r="15"/><circle class="corridor-rider-dot" r="6.5"/></g>
-            </svg>
-          </div>
-
-          <div class="corridor-below">
-            <ol class="corridor-log" aria-label="What happens in this hour">
-              <li data-at="0.02"><span class="corridor-time">09:00</span><span>Started. First words land in small bursts.</span></li>
-              <li data-at="0.29"><span class="corridor-time">09:14</span><span>“teh” lands in the first sentence.</span></li>
-              <li data-at="0.37"><span class="corridor-time">09:14</span><span>Backspaced and fixed to “the”.</span></li>
-              <li data-at="0.66"><span class="corridor-time">09:41</span><span>Revision sweep retypes two spots.</span></li>
-              <li data-at="0.88"><span class="corridor-time">10:00</span><span>Complete. 24 words, same as the draft.</span></li>
-            </ol>
-            <article class="corridor-paper" aria-label="A sample local document after one hour">
-              <header class="cor-paper-head">
-                <span class="cor-paper-ico" aria-hidden="true">
-                  <svg viewBox="12 6 40 52"><path d="M32 10.5c7.6 9.5 15 17.3 15 26.6C47 46.8 40.3 53 32 53s-15-6.2-15-15.9c0-9.3 7.4-17.1 15-26.6Z" fill="currentColor"/><rect x="28.6" y="29.5" width="5.4" height="13" rx="2.7" fill="#f0efeb"/></svg>
-                </span>
-                <div class="cor-paper-meta">
-                  <strong>The quiet web</strong>
-                  <span>Local doc · 24 words</span>
-                </div>
-                <span class="cor-pill" aria-hidden="true">
-                  <span class="cor-state cor-state--draft">Drafting</span>
-                  <span class="cor-state cor-state--fix">Fixed a typo</span>
-                  <span class="cor-state cor-state--done">Complete</span>
-                </span>
-              </header>
-              <div class="cor-paper-body">
-                <p class="cor-line"><span class="cor-word">Some</span> <span class="cor-word">of</span> <span class="cor-word cor-word--typo"><span class="cw-typo">teh</span><span class="cw-fix">the</span></span> <span class="cor-word">best</span> <span class="cor-word">writing</span> <span class="cor-word">on</span> <span class="cor-word">the</span> <span class="cor-word">internet</span> <span class="cor-word">was</span> <span class="cor-word">made</span> <span class="cor-word">slowly.</span></p>
-                <p class="cor-line"><span class="cor-word">Some</span> <span class="cor-word">of</span> <span class="cor-word">the</span> <span class="cor-word">ideas</span> <span class="cor-word">need</span> <span class="cor-word">a</span> <span class="cor-word">day</span> <span class="cor-word">to</span> <span class="cor-word">settle</span> <span class="cor-word">before</span> <span class="cor-word">they</span> <span class="cor-word">sound</span> <span class="cor-word">right.</span></p>
-              </div>
-              <footer class="cor-paper-foot">
-                <div class="cor-bar" aria-hidden="true"><span></span></div>
-                <div class="cor-paper-stats"><span>09:00 → 10:00</span><span>ends 10:00</span></div>
-              </footer>
-            </article>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ================================ FEATURES ============================== -->
+    <!-- ============================== FEATURES ============================== -->
     <section class="features" id="features" aria-labelledby="features-title">
-      <div class="wrap">
-        <svg class="pace-rule pace-rule--top" viewBox="0 0 1200 26" preserveAspectRatio="none" aria-hidden="true"><use href="#pace-ruler"/></svg>
-        <div class="board">
+      <h2 class="sr-only" id="features-title">Commands</h2>
+      <div class="cmd" data-ui>
+        <div class="cmd-search">
+          <label class="sr-only" for="cmd-filter">Find a command</label>
+          <input id="cmd-filter" type="search" placeholder="Find a command" autocomplete="off" spellcheck="false">
+        </div>
+        <ul class="cmd-list" id="cmd-list">
+          <li class="cmd-item is-selected">
+            <button class="cmd-row" type="button" aria-expanded="true">
+              <span class="cmd-name">New drip</span>
+              <span class="cmd-keys" aria-hidden="true"><kbd>n</kbd></span>
+            </button>
+            <p class="cmd-sentence">Jump to the composer from anywhere in the app and start a fresh drip with an empty draft ready to paste.</p>
+          </li>
+          <li class="cmd-item">
+            <button class="cmd-row" type="button" aria-expanded="false">
+              <span class="cmd-name">Search</span>
+              <span class="cmd-keys" aria-hidden="true"><kbd>/</kbd></span>
+            </button>
+            <p class="cmd-sentence" hidden>Find any drip by its title or text without leaving the keyboard; the search field takes focus straight away.</p>
+          </li>
+          <li class="cmd-item">
+            <button class="cmd-row" type="button" aria-expanded="false">
+              <span class="cmd-name">Start now</span>
+              <span class="cmd-keys" aria-hidden="true"><kbd>Ctrl</kbd><kbd>Enter</kbd></span>
+            </button>
+            <p class="cmd-sentence" hidden>Send the draft on its way from the composer without reaching for the mouse; Command works on a Mac instead.</p>
+          </li>
+          <li class="cmd-item">
+            <button class="cmd-row" type="button" aria-expanded="false">
+              <span class="cmd-name">Step through</span>
+              <span class="cmd-keys" aria-hidden="true"><kbd>Left</kbd><kbd>Right</kbd></span>
+            </button>
+            <p class="cmd-sentence" hidden>Walk backwards and forwards through an open drip&rsquo;s timelapse, one revision at a time, to see how it was written.</p>
+          </li>
+          <li class="cmd-item">
+            <button class="cmd-row" type="button" aria-expanded="false">
+              <span class="cmd-name">Replay</span>
+              <span class="cmd-keys" aria-hidden="true"><kbd>Space</kbd></span>
+            </button>
+            <p class="cmd-sentence" hidden>Play or pause the timelapse of an open drip so you can watch the writing happen again, beat by beat.</p>
+          </li>
+          <li class="cmd-item">
+            <button class="cmd-row" type="button" aria-expanded="false">
+              <span class="cmd-name">Go live</span>
+              <span class="cmd-keys" aria-hidden="true"><kbd>L</kbd></span>
+            </button>
+            <p class="cmd-sentence" hidden>Leave the timelapse and jump to the newest word in the live document, wherever the drip has got to so far.</p>
+          </li>
+          <li class="cmd-item">
+            <button class="cmd-row" type="button" aria-expanded="false">
+              <span class="cmd-name">Go anywhere</span>
+              <span class="cmd-keys cmd-keys--wide" aria-hidden="true"><kbd>g</kbd><span class="cmd-then">then</span><kbd>c</kbd><kbd>d</kbd><kbd>o</kbd><kbd>s</kbd></span>
+            </button>
+            <p class="cmd-sentence" hidden>Type g, then one letter: c for the composer, d for drips, o for documents and s for settings.</p>
+          </li>
+          <li class="cmd-item">
+            <button class="cmd-row" type="button" aria-expanded="false">
+              <span class="cmd-name">Guide</span>
+              <span class="cmd-keys" aria-hidden="true"><kbd>?</kbd></span>
+            </button>
+            <p class="cmd-sentence" hidden>Open the shortcut and quick-reference guide over any screen, then press Escape to close it again.</p>
+          </li>
+        </ul>
+        <p class="cmd-empty" hidden>No command matches that. Clear the field to see all eight again.</p>
+      </div>
+    </section>
 
-          <article class="tile tile--pause">
-            <div class="tile-ui ui-pause" data-ui aria-hidden="true">
-              <div class="ui-panel">
-                <div class="ui-status"><span class="ui-dot"></span>Running<span class="ui-status-pct">62%</span></div>
-                <div class="ui-btn-row">
-                  <span class="ui-btn ui-btn-ghost"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4.2" height="14" rx="1.2"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.2"/></svg>Pause</span>
-                  <span class="ui-btn ui-btn-primary">Finish now</span>
-                </div>
+    <!-- ====================== SCENE A: ONE DRAFT, FOLLOWED ====================== -->
+    <section class="scene reel" id="reel" data-scene="reel" aria-labelledby="reel-title">
+      <div class="reel-pin">
+        <div class="reel-intro">
+          <h2 id="reel-title">One draft, followed.</h2>
+          <p class="reel-lede">Five moments from the same drip, kept in order, so you can step through every word and every fix.</p>
+          <div class="reel-live" aria-hidden="true">
+            <div class="reel-bar"><span></span></div>
+            <p class="reel-stage" data-reel-stage>Pasted</p>
+          </div>
+        </div>
+
+        <div class="reel-viewport">
+          <ol class="reel-track" role="list">
+            <li class="reel-card">
+              <p class="reel-cap">09:00 &mdash; pasted</p>
+              <div class="reel-paper" data-ui>
+                <div class="paper-top"><span class="paper-dot"></span><span>Local doc</span><span class="paper-time">09:00</span></div>
+                <p class="paper-title">The quiet web</p>
+                <p class="paper-body">The quiet web was typed slowly. One word, then another, a document filling in while its author was away from the desk.</p>
+                <p class="paper-body">Nothing here asks for a notification or a feed. A draft is enough: paste it, choose a pace, and let it arrive one sentence at a time.</p>
               </div>
-            </div>
-            <div class="tile-cap">
-              <h3>Pause, resume, finish now.</h3>
-              <p>Every control works mid-drip.</p>
-            </div>
-          </article>
-
-          <article class="tile tile--heading">
-            <h2 class="board-title" id="features-title">A drip,<br>up close.</h2>
-            <p class="board-note">Seven close-ups from the app, at working size.</p>
-          </article>
-
-          <article class="tile tile--typos">
-            <div class="tile-ui ui-typos" data-ui aria-hidden="true">
-              <span class="ui-fix-label"><span class="ui-dot ui-dot-amber"></span>Fixed a typo</span>
-              <div class="ui-fix-pair"><s>teh</s><span class="ui-fix-arrow">→</span><strong>the</strong></div>
-              <span class="ui-fix-time">9:52 · version history</span>
-            </div>
-            <div class="tile-cap">
-              <h3>Typos fixed a beat later.</h3>
-              <p>Your final text is still your draft.</p>
-            </div>
-          </article>
-
-          <article class="tile tile--window">
-            <div class="tile-ui ui-window" data-ui aria-hidden="true">
-              <div class="ui-panel">
-                <div class="ui-switch-row">
-                  <span class="ui-switch-copy"><strong>Work window</strong><span>Only write certain hours</span></span>
-                  <span class="ui-switch"></span>
-                </div>
-                <div class="ui-field-row">
-                  <span class="ui-field"><span class="ui-flabel">From</span><span class="ui-fval">09:00</span></span>
-                  <span class="ui-field"><span class="ui-flabel">To</span><span class="ui-fval">23:00</span></span>
-                </div>
-                <span class="ui-field"><span class="ui-flabel">Timezone</span><span class="ui-fval ui-fval--sm">Europe/London</span></span>
+            </li>
+            <li class="reel-card">
+              <p class="reel-cap">09:12 &mdash; first words</p>
+              <div class="reel-paper" data-ui>
+                <div class="paper-top"><span class="paper-dot paper-dot--live"></span><span>Local doc</span><span class="paper-time">09:12</span></div>
+                <p class="paper-title">The quiet web</p>
+                <p class="paper-body">The quiet web was typed<span class="paper-caret"></span></p>
+                <p class="paper-note">Writing, word by word</p>
               </div>
-            </div>
-            <div class="tile-cap">
-              <h3>A work window, kept.</h3>
-              <p>Only hours inside it count.</p>
-            </div>
-          </article>
-
-          <article class="tile tile--watch">
-            <div class="tile-ui ui-watch" data-ui aria-hidden="true">
-              <div class="ui-paper">
-                <div class="ui-paper-top">
-                  <span class="ui-paper-title">The quiet web</span>
-                  <span class="ui-paper-pill">Day 2 · 62%</span>
-                </div>
-                <p class="ui-paper-text">Some of the best writing on the internet<br>was made slowly.<span class="ui-caret"></span></p>
-                <div class="ui-tl">
-                  <span class="ui-tl-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7V5z"/></svg></span>
-                  <span class="ui-tl-track"><span class="ui-tl-knob"></span></span>
-                  <span class="ui-tl-time">14:05</span>
-                  <span class="ui-tl-live">Jump to live</span>
-                </div>
+            </li>
+            <li class="reel-card">
+              <p class="reel-cap">09:14 &mdash; a typo</p>
+              <div class="reel-paper" data-ui>
+                <div class="paper-top"><span class="paper-dot paper-dot--live"></span><span>Local doc</span><span class="paper-time">09:14</span></div>
+                <p class="paper-title">The quiet web</p>
+                <p class="paper-body">The quiet web was typed slowly. One word, then <mark class="mark-typo">anothre</mark><span class="paper-caret"></span></p>
+                <p class="paper-note">A slip, made on purpose</p>
               </div>
-            </div>
-            <div class="tile-cap">
-              <h3>Watch it write, then replay.</h3>
-              <p>Scrub every burst, fix and pause.</p>
-            </div>
-          </article>
-
-          <article class="tile tile--schedule">
-            <div class="tile-ui ui-schedule" data-ui aria-hidden="true">
-              <div class="ui-panel ui-panel--sched">
-                <span class="ui-field"><span class="ui-flabel">Start at</span><span class="ui-fval">Tue · 09:00</span></span>
-                <span class="ui-btn ui-btn-primary">Schedule drip</span>
+            </li>
+            <li class="reel-card">
+              <p class="reel-cap">09:16 &mdash; fixed</p>
+              <div class="reel-paper" data-ui>
+                <div class="paper-top"><span class="paper-dot paper-dot--live"></span><span>Local doc</span><span class="paper-time">09:16</span></div>
+                <p class="paper-title">The quiet web</p>
+                <p class="paper-body">The quiet web was typed slowly. One word, then <mark class="mark-fix">another</mark>, a document filling in<span class="paper-caret"></span></p>
+                <p class="paper-note">Fixed a beat later: anothre &rarr; another</p>
               </div>
-            </div>
-            <div class="tile-cap">
-              <h3>Schedule the first line.</h3>
-              <p>Or press Start now to go early.</p>
-            </div>
-          </article>
-
-          <article class="tile tile--targets">
-            <div class="tile-ui ui-targets" data-ui aria-hidden="true">
-              <div class="ui-target">
-                <span class="ui-target-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z" fill="#1a73e8"/><path d="M14 2v5h5" fill="#a8c7fa"/><path d="M8 12h8M8 15.5h8M8 19h5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg></span>
-                <span class="ui-target-copy"><strong>New Google Doc</strong><span>Created in your Drive</span></span>
+            </li>
+            <li class="reel-card">
+              <p class="reel-cap">10:00 &mdash; complete</p>
+              <div class="reel-paper" data-ui>
+                <div class="paper-top"><span class="paper-dot paper-dot--done"></span><span>Local doc</span><span class="paper-time">10:00</span></div>
+                <p class="paper-title">The quiet web</p>
+                <p class="paper-body">The quiet web was typed slowly. One word, then another, a document filling in while its author was away from the desk.</p>
+                <p class="paper-body">Nothing here asks for a notification or a feed. A draft is enough: paste it, choose a pace, and let it arrive one sentence at a time.</p>
+                <p class="paper-body">When the last word lands, the document looks like it was written in a single sitting. The timelapse remembers that it was not.</p>
               </div>
-              <div class="ui-target">
-                <span class="ui-target-ico"><svg class="ui-stroke" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M12 11v6M9 14h6"/></svg></span>
-                <span class="ui-target-copy"><strong>New local doc</strong><span>A fresh document</span></span>
-              </div>
-            </div>
-            <div class="tile-cap">
-              <h3>Google Docs or local.</h3>
-              <p>Local works with zero setup.</p>
-            </div>
-          </article>
-
-          <article class="tile tile--binary">
-            <div class="tile-ui ui-binary" data-ui aria-hidden="true">
-              <pre class="ui-term"><span class="ui-term-prompt">$</span> ./opendrip
-OpenDrip v1.1.0
-<span class="ui-term-url">→ localhost:8787/app</span></pre>
-            </div>
-            <div class="tile-cap">
-              <h3>One file, zero dependencies.</h3>
-              <p>Linux, macOS and Windows.</p>
-            </div>
-          </article>
-
+            </li>
+          </ol>
         </div>
       </div>
     </section>
 
-    <!-- ================================ SHOWCASE ============================== -->
+    <!-- ============================== SHOWCASE ============================== -->
     <section class="showcase" id="showcase" aria-labelledby="showcase-title">
-      <div class="show-frame" data-theme="blue">
-        <div class="pace-rule-row pace-rule-row--show"><svg class="pace-rule" viewBox="0 0 1200 26" preserveAspectRatio="none" aria-hidden="true"><use href="#pace-ruler"/></svg></div>
-
-        <div class="show-stage" aria-hidden="false">
-          <div class="show-drop" aria-hidden="true">
-            <svg viewBox="12 6 40 52" preserveAspectRatio="xMidYMid meet">
-              <path class="show-drop-fill" d="M32 10.5c7.6 9.5 15 17.3 15 26.6C47 46.8 40.3 53 32 53s-15-6.2-15-15.9c0-9.3 7.4-17.1 15-26.6Z"/>
-              <rect class="show-drop-slit" x="28.6" y="29.5" width="5.4" height="13" rx="2.7"/>
-            </svg>
-          </div>
-
-          <div class="show-object">
-            <!-- Watch it land -->
-            <div class="show-panel" id="show-panel-land" role="tabpanel" aria-labelledby="show-tab-land" data-ui>
-              <div class="sp-bar">
-                <div class="sp-doc">
-                  <span class="sp-doc-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M12 11v6M9 14h6"/></svg></span>
-                  <div class="sp-doc-meta">
-                    <strong>The quiet web</strong>
-                    <span>Local doc · 672 words</span>
-                  </div>
-                </div>
-                <span class="sp-status"><span class="ui-dot"></span>Running</span>
-              </div>
-              <div class="sp-paper-wrap">
-                <div class="sp-paper">
-                  <p class="sp-paper-title">The quiet web</p>
-                  <p class="sp-paper-text">Some of the best writing on the internet was made slowly. A post that took a week to think through, a letter edited three times before it was sent, a journal entry written one paragraph at a time.</p>
-                  <p class="sp-paper-text">OpenDrip is a small experiment in that direction. Paste a draft, choose how long it should take to arrive, and the words appear in your document a few at a time, with pauses between sentences, the occasional slip of the fingers, and a careful revision before the end.<span class="sp-caret"></span></p>
-                </div>
-              </div>
-              <div class="sp-foot">
-                <div class="sp-progress"><span style="width: 62%"></span></div>
-                <div class="sp-stats"><span><strong>62%</strong> written</span><span><strong>418</strong> / 672 words</span><span>ends <strong>18:40</strong></span></div>
-              </div>
-            </div>
-
-            <!-- Scrub the timelapse -->
-            <div class="show-panel" id="show-panel-timelapse" role="tabpanel" aria-labelledby="show-tab-timelapse" data-ui hidden>
-              <div class="sp-bar">
-                <div class="sp-doc">
-                  <span class="sp-doc-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M12 11v6M9 14h6"/></svg></span>
-                  <div class="sp-doc-meta">
-                    <strong>The quiet web</strong>
-                    <span>Local doc · 672 words</span>
-                  </div>
-                </div>
-                <span class="sp-status sp-status--viewing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/><path d="M12 8v4l3 2"/></svg>Viewing history</span>
-              </div>
-              <div class="sp-paper-wrap">
-                <div class="sp-paper">
-                  <p class="sp-paper-title">The quiet web</p>
-                  <p class="sp-paper-text">Some of the best writing on the internet was made slowly. A post that took a week to think through, a letter edited three times before it was sent, a journal entry written one paragraph at a time.</p>
-                  <p class="sp-paper-text">OpenDrip is a small experiment in that direction. Paste a draft, choose how long it should take to arrive, and the words appear in your document a few at a time, with pauses between sentences, the occasional slip of the fingers, and a careful revision before the end.<span class="sp-caret"></span></p>
-                </div>
-              </div>
-              <div class="sp-tl">
-                <span class="sp-tl-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7V5z"/></svg></span>
-                <span class="sp-tl-rail"><span class="sp-tl-knob" style="left: 44%"></span></span>
-                <span class="sp-tl-pos">Day 2 · 14:05</span>
-                <span class="sp-tl-jump">Jump to live</span>
-              </div>
-            </div>
-
-            <!-- Trace the history -->
-            <div class="show-panel sp-panel--hist" id="show-panel-history" role="tabpanel" aria-labelledby="show-tab-history" data-ui hidden>
-              <div class="sp-hist-head">
-                <div>
-                  <span class="ui-label">Version history</span>
-                  <strong class="sp-hist-count">12 moments</strong>
-                </div>
-                <span class="sp-hist-latest">Latest</span>
-              </div>
-              <ol class="sp-hist">
-                <li><span class="sp-hist-time">9:00</span><span class="sp-hist-dot sp-hist-dot--start"></span><div><strong>Started writing</strong><span>0 → 64 words</span></div></li>
-                <li><span class="sp-hist-time">9:14</span><span class="sp-hist-dot"></span><div><strong>Continued writing</strong><span>+19 words</span></div></li>
-                <li><span class="sp-hist-time">9:31</span><span class="sp-hist-dot sp-hist-dot--fix"></span><div><strong>Fixed a typo</strong><span>“teh” → “the”</span></div></li>
-                <li><span class="sp-hist-time">9:47</span><span class="sp-hist-dot"></span><div><strong>Continued writing</strong><span>+35 words</span></div></li>
-                <li><span class="sp-hist-time">10:20</span><span class="sp-hist-dot sp-hist-dot--rev"></span><div><strong>Revision sweep</strong><span>Retyped “made slowly”</span></div></li>
-                <li><span class="sp-hist-time">11:02</span><span class="sp-hist-dot sp-hist-dot--pause"></span><div><strong>Paused</strong><span>Picked up where it left off</span></div></li>
-                <li><span class="sp-hist-time">11:05</span><span class="sp-hist-dot"></span><div><strong>Resumed writing</strong><span>+28 words</span></div></li>
-                <li><span class="sp-hist-time">12:00</span><span class="sp-hist-dot sp-hist-dot--done"></span><div><strong>Completed</strong><span>672 words · 3 hidden by crop</span></div></li>
-              </ol>
-            </div>
-
-            <!-- Keep your hours -->
-            <div class="show-panel sp-panel--hours" id="show-panel-hours" role="tabpanel" aria-labelledby="show-tab-hours" data-ui hidden>
-              <div class="sp-hour-head">
-                <span class="ui-label">Rhythm</span>
-                <strong class="sp-hour-title">Work window</strong>
-              </div>
-              <div class="sp-switch-row">
-                <div>
-                  <strong>Only write during certain hours</strong>
-                  <span>Time outside the window never counts.</span>
-                </div>
-                <span class="sp-switch"></span>
-              </div>
-              <div class="sp-fields">
-                <div class="sp-field">
-                  <span class="ui-label">From</span>
-                  <span class="sp-input">09:00</span>
-                </div>
-                <div class="sp-field">
-                  <span class="ui-label">To</span>
-                  <span class="sp-input">23:00</span>
-                </div>
-              </div>
-              <div class="sp-field sp-field--wide">
-                <span class="ui-label">Timezone</span>
-                <span class="sp-input">Europe/London</span>
-              </div>
-              <p class="sp-note">A 6-hour drip started at 9 PM writes until 11 PM, then continues the next morning at 9 AM.</p>
-              <div class="sp-sched-row">
-                <div>
-                  <strong>Schedule for later</strong>
-                  <span>Start at Tue · 09:00</span>
-                </div>
-                <span class="sp-pill">Scheduled</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="wrap show-copy">
-          <div class="show-list">
-            <h2 class="show-head" id="showcase-title">Inside a drip</h2>
-            <div class="show-tabs" role="tablist" aria-label="Inside a drip">
-              <button class="show-tab is-active" type="button" role="tab" id="show-tab-land" aria-selected="true" aria-controls="show-panel-land" data-show="land" data-theme="blue" data-fact="The paper preview grows word by word. Open it from any browser while the drip runs on your server.">Watch it land</button>
-              <button class="show-tab" type="button" role="tab" id="show-tab-timelapse" aria-selected="false" aria-controls="show-panel-timelapse" data-show="timelapse" data-theme="ink" data-fact="Scrub back through every burst, pause and typo. Nothing is smoothed over or skipped." tabindex="-1">Scrub the timelapse</button>
-              <button class="show-tab" type="button" role="tab" id="show-tab-history" aria-selected="false" aria-controls="show-panel-history" data-show="history" data-theme="blue" data-fact="Every moment is logged with a time and a reason: started, wrote, fixed, paused, completed." tabindex="-1">Trace the history</button>
-              <button class="show-tab" type="button" role="tab" id="show-tab-hours" aria-selected="false" aria-controls="show-panel-hours" data-show="hours" data-theme="ink" data-fact="Outside your work window nothing counts. A drip picks up exactly where it left off." tabindex="-1">Keep your hours</button>
-            </div>
-          </div>
-        </div>
-
-        <p class="show-fact" id="show-fact" aria-live="polite">The paper preview grows word by word. Open it from any browser while the drip runs on your server.</p>
+      <div class="wrap showcase-top">
+        <h2 id="showcase-title">Typed, then fixed.</h2>
+        <p class="showcase-copy">Typos happen on purpose. OpenDrip slips in a wrong word, backspaces it a beat later, and logs both. The finished document matches your draft; the history keeps the small stumble on the way.</p>
+      </div>
+      <div class="wrap showcase-row">
+        <figure class="specimen">
+          <figcaption class="spec-cap">Typed at 09:14. One word goes down wrong, on purpose.</figcaption>
+          <div class="spec-box"><p class="spec-word">TEH</p></div>
+        </figure>
+        <figure class="specimen specimen--the">
+          <figcaption class="spec-cap">Fixed a beat later. Both versions stay in the history.</figcaption>
+          <div class="spec-box"><p class="spec-word">THE</p></div>
+        </figure>
       </div>
     </section>
 
-    <!-- ============================== HOW IT WORKS ============================ -->
-    <section class="how" id="how" aria-labelledby="stage-clause">
-      <div class="pace-rule-row pace-rule-row--how"><svg class="pace-rule" viewBox="0 0 1200 26" preserveAspectRatio="none" aria-hidden="true"><use href="#pace-ruler"/></svg></div>
-      <div class="how-grid">
-        <div class="how-left">
-          <div class="how-copy">
-            <h2 class="stage-clause" id="stage-clause">
-              <span class="stage-line" id="stage-line-1">First, paste</span>
-              <span class="stage-line" id="stage-line-2">your draft.</span>
-            </h2>
-          </div>
-        </div>
-        <div class="how-right">
-          <div class="stage-frags">
+    <!-- ================================ HOW ================================ -->
+    <section class="how" id="how" aria-labelledby="how-title">
+      <div class="wrap how-grid">
+        <h2 id="how-title">How a drip runs.</h2>
 
-            <!-- Stage 0: paste your draft -->
-            <div class="stage-frag" data-stage="0" data-ui>
-              <div class="sf-head">
-                <span class="ui-label">Your draft</span>
-                <span class="sf-tools"><span>Try a sample</span><span>Import file</span></span>
+        <ol class="how-list">
+          <li class="how-step">
+            <p class="how-say">First, run the file.</p>
+            <div class="how-call how-call--code">
+              <pre><code id="how-code">chmod +x opendrip-linux-x64
+./opendrip-linux-x64</code></pre>
+              <button class="copy-btn" type="button" data-copy="chmod +x opendrip-linux-x64&#10;./opendrip-linux-x64">Copy</button>
+            </div>
+            <div class="how-resp how-resp--composer ui-frame" data-ui>
+              <div class="ui-top"><span class="ui-title">New drip</span><span class="ui-chip">Ready</span></div>
+              <p class="ui-label">Your draft</p>
+              <p class="ui-draft">The quiet web was typed slowly. One word, then another, a document filling in while its author was away from the desk. Nothing here asks for a notification or a feed.</p>
+              <p class="ui-meta">72 words &middot; ~1 min read</p>
+              <p class="ui-label">Duration</p>
+              <div class="ui-chips"><span>30m</span><span class="is-on">1h</span><span>2h</span><span>6h</span><span>12h</span><span>1d</span><span>3d</span><span>7d</span></div>
+              <div class="ui-actions"><span class="ui-btn">Start dripping</span><span class="ui-hint">Ctrl + Enter</span></div>
+            </div>
+          </li>
+
+          <li class="how-step">
+            <p class="how-say">Then pick a pace.</p>
+            <div class="how-call how-call--input">
+              <p class="call-label">Your draft</p>
+              <p class="call-text">The quiet web was typed slowly. One word, then another, a document filling in while its author was away from the desk. Nothing here asks for a notification or a feed.</p>
+              <p class="call-meta">72 words &middot; 1 hour &middot; Typos &amp; fixes on</p>
+            </div>
+            <div class="how-resp how-resp--paper" data-ui>
+              <div class="ui-paper-head"><span>Local doc</span><span>Writing</span></div>
+              <p class="ui-doc-title">The quiet web</p>
+              <p class="ui-doc-text">The quiet web was typed slowly. One word, then <mark class="ui-fix">another</mark>, a document filling in while its author was away from the desk.</p>
+              <ul class="ui-log">
+                <li><span class="ui-time">09:14</span><span>Typed <em class="ui-typo">anothre</em></span></li>
+                <li><span class="ui-time">09:16</span><span>Fixed a typo: anothre &rarr; another</span></li>
+              </ul>
+            </div>
+          </li>
+
+          <li class="how-step">
+            <p class="how-say">Last, close the tab.</p>
+            <div class="how-call how-call--input">
+              <p class="call-label">Work window</p>
+              <p class="call-text">1 hour &middot; starts 09:00 &middot; work window 09:00&ndash;17:00, Europe/Oslo</p>
+              <p class="call-meta">Only those hours count toward the drip</p>
+            </div>
+            <div class="how-resp how-resp--doc ui-doc" data-ui>
+              <div class="ui-doc-top">
+                <span class="ui-chip ui-chip--done">Completed</span>
+                <span class="ui-doc-meta">Local doc &middot; 10:00 &middot; 72 words</span>
               </div>
-              <div class="sf-draft">
-                <p>Some of the best writing on the internet was made slowly. A post that took a week to think through, a letter edited three times before it was sent, a journal entry written one paragraph at a time.</p>
+              <p class="ui-doc-title ui-doc-title--big">The quiet web</p>
+              <div class="ui-doc-body">
+                <p>The quiet web was typed slowly. One word, then another, a document filling in while its author was away from the desk.</p>
+                <p>Nothing here asks for a notification or a feed. A draft is enough: paste it, choose a pace, and let it arrive one sentence at a time.</p>
+                <p>When the last word lands, the document looks like it was written in a single sitting. The timelapse remembers that it was not.</p>
               </div>
-              <div class="sf-meta"><span>44 words</span><span>253 characters</span><span>~1 min read</span></div>
-              <div class="sf-title-row">
-                <span class="ui-label">Title</span>
-                <span class="sf-input">The quiet web</span>
-              </div>
-              <div class="sf-chiprow">
-                <span class="sf-chip sf-chip--file">quiet-web.md</span>
-                <span class="sf-chip-add">+ Drop a .txt or .md file</span>
+              <div class="ui-doc-foot">
+                <span class="ui-btn ui-btn--ink">Copy text</span>
+                <span class="ui-btn ui-btn--ghost">Export .txt</span>
+                <span class="ui-doc-note">Replay the timelapse any time</span>
               </div>
             </div>
-
-            <!-- Stage 1: pick the pace -->
-            <div class="stage-frag" data-stage="1" data-ui hidden>
-              <div class="sf-head">
-                <span class="ui-label">Duration</span>
-                <span class="sf-note">1 hour · ends 18:40</span>
-              </div>
-              <div class="sf-chips">
-                <span class="sf-chip">30 min</span>
-                <span class="sf-chip is-on">1 hour</span>
-                <span class="sf-chip">6 hours</span>
-                <span class="sf-chip">1 day</span>
-                <span class="sf-chip">7 days</span>
-                <span class="sf-chip">Custom…</span>
-              </div>
-              <span class="ui-label sf-label-gap">Rhythm</span>
-              <div class="sf-switches">
-                <div class="sf-switch-row">
-                  <div><strong>Word-by-word typing</strong><span>One word at a time for a slower feel.</span></div>
-                  <span class="sf-switch"></span>
-                </div>
-                <div class="sf-switch-row">
-                  <div><strong>Typos &amp; fixes</strong><span>Slips get backspaced a beat later.</span></div>
-                  <span class="sf-switch is-on"></span>
-                </div>
-                <div class="sf-switch-row">
-                  <div><strong>End-of-session revision sweep</strong><span>Retypes a few spots after the last line.</span></div>
-                  <span class="sf-switch"></span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Stage 2: choose where it lands -->
-            <div class="stage-frag" data-stage="2" data-ui hidden>
-              <div class="sf-head">
-                <span class="ui-label">Where it lands</span>
-                <span class="sf-note">Pick one</span>
-              </div>
-              <div class="sf-targets">
-                <div class="sf-target is-on">
-                  <span class="sf-ticon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M12 11v6M9 14h6"/></svg></span>
-                  <span class="sf-tcopy"><strong>New local doc</strong><span>A fresh document in OpenDrip</span></span>
-                  <span class="sf-tcheck"></span>
-                </div>
-                <div class="sf-target">
-                  <span class="sf-ticon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span>
-                  <span class="sf-tcopy"><strong>Existing local doc</strong><span>Continue one of your documents</span></span>
-                  <span class="sf-tcheck"></span>
-                </div>
-                <div class="sf-target">
-                  <span class="sf-ticon sf-ticon--gdoc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z" fill="#1a73e8"/><path d="M14 2v5h5" fill="#a8c7fa"/><path d="M8 12h8M8 15.5h8M8 19h5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg></span>
-                  <span class="sf-tcopy"><strong>New Google Doc</strong><span>Created in your Google Drive</span></span>
-                  <span class="sf-tcheck"></span>
-                </div>
-                <div class="sf-target">
-                  <span class="sf-ticon sf-ticon--gdoc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z" fill="#1a73e8"/><path d="M14 2v5h5" fill="#a8c7fa"/><path d="M8 12h8M8 15.5h8M8 19h5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg></span>
-                  <span class="sf-tcopy"><strong>Existing Google Doc</strong><span>Paste a Docs link to continue it</span></span>
-                  <span class="sf-tcheck"></span>
-                </div>
-              </div>
-              <p class="sf-hint"><span class="ui-dot"></span>Google Docs isn't connected yet. Local documents work instantly.</p>
-            </div>
-
-            <!-- Stage 3: watch it drip in -->
-            <div class="stage-frag" data-stage="3" data-ui hidden>
-              <div class="sf-head">
-                <div class="sf-drip-id">
-                  <span class="sf-doc-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M12 11v6M9 14h6"/></svg></span>
-                  <div><strong>The quiet web</strong><span>Local doc · 1 hour</span></div>
-                </div>
-                <span class="sp-status"><span class="ui-dot"></span>Running</span>
-              </div>
-              <div class="sf-paper">
-                <p class="sf-paper-title">The quiet web</p>
-                <p class="sf-paper-text">Some of the best writing on the internet was made slowly. A post that took a week to think through, a letter edited three times before it was sent, a journal entry written one paragraph at a time.</p>
-                <p class="sf-paper-text">OpenDrip is a small experiment in that direction. Paste a draft, choose how long it should take to arrive, and the words appear in your document a few at a time.<span class="sp-caret"></span></p>
-              </div>
-              <div class="sf-progress"><span style="width: 62%"></span></div>
-              <div class="sf-foot">
-                <span><strong>62%</strong> · 418 / 672 words</span>
-                <span>ends 18:40</span>
-              </div>
-              <div class="sf-actions">
-                <span class="sf-btn sf-btn--ghost">Pause</span>
-                <span class="sf-btn sf-btn--solid">Finish now</span>
-                <span class="sf-btn sf-btn--quiet">Stop</span>
-              </div>
-            </div>
-
-          </div>
-        </div>
+          </li>
+        </ol>
       </div>
+    </section>
 
-      <div class="how-slider">
-        <div class="how-range-wrap">
-          <div class="how-track" aria-hidden="true">
-            <span class="how-fill" id="how-fill"></span>
-          </div>
-          <input class="how-range" id="how-range" type="range" min="0" max="3" step="1" value="0" aria-label="Stage of a drip" aria-valuetext="First, paste your draft.">
-        </div>
-        <div class="how-names" role="group" aria-label="Stages">
-          <button class="stage-name" type="button" data-stage-btn="0" aria-current="step">Paste your draft</button>
-          <button class="stage-name" type="button" data-stage-btn="1">Pick the pace</button>
-          <button class="stage-name" type="button" data-stage-btn="2">Choose where it lands</button>
-          <button class="stage-name" type="button" data-stage-btn="3">Watch it drip in</button>
+    <!-- ====================== SCENE B: STILL WRITING ====================== -->
+    <section class="scene still" id="still" data-scene="still" aria-labelledby="still-title">
+      <div class="still-pin">
+        <div class="still-ghost" aria-hidden="true"><p>STILL TYPING</p></div>
+        <div class="still-mid" aria-hidden="true"><p><span>CLOSE THE TAB.</span><span>LEAVE THE HOUSE.</span><span>COME BACK LATER.</span></p></div>
+        <div class="still-side" aria-hidden="true"><p>Still writing, 09:41</p></div>
+        <div class="still-fore">
+          <h2 id="still-title"><span>IT KEEPS</span><span>TYPING.</span></h2>
+          <p class="still-say">The browser can close. The drip runs on your machine, not in the tab, and it keeps writing until the last word lands.</p>
         </div>
       </div>
     </section>
 
-    <!-- ================================== FAQ ================================= -->
+    <!-- ================================ FAQ ================================ -->
     <section class="faq" id="faq" aria-labelledby="faq-title">
       <div class="wrap faq-grid">
-        <div class="pace-rule-cell pace-rule-cell--faq"><svg class="pace-rule" viewBox="0 0 1200 26" preserveAspectRatio="none" aria-hidden="true"><use href="#pace-ruler"/></svg></div>
-        <div class="faq-head">
-          <h2 class="faq-title" id="faq-title">Questions,<br>answered.</h2>
-          <p class="faq-aside">Everything else is in the <a href="https://github.com/anagh9090/OpenDrip#readme" rel="noopener">README</a>.</p>
-        </div>
-        <div class="faq-list">
-          <details class="faq-item" name="faq" open>
-            <summary>
-              <span class="faq-q">Is OpenDrip really free?</span>
-              <span class="faq-plus" aria-hidden="true"><i></i><i></i></span>
-            </summary>
-            <p class="faq-a">Yes. OpenDrip is MIT licensed: run it for yourself, your students or your team, change it, or fork it. There is no account, no word cap and no paid tier.</p>
-          </details>
-          <details class="faq-item" name="faq">
-            <summary>
-              <span class="faq-q">Does it need Node.js or npm?</span>
-              <span class="faq-plus" aria-hidden="true"><i></i><i></i></span>
-            </summary>
-            <p class="faq-a">Not the executable. Node, the SQLite driver and the dashboard are bundled into one file per platform. Running from source needs Node.js 22.13 or newer and nothing else. There is nothing to <code>npm install</code>.</p>
-          </details>
-          <details class="faq-item" name="faq">
-            <summary>
-              <span class="faq-q">Where do my drafts live?</span>
-              <span class="faq-plus" aria-hidden="true"><i></i><i></i></span>
-            </summary>
-            <p class="faq-a">In a single SQLite file on the machine you run OpenDrip on, or in a data folder you choose. Google Docs is optional and writes through your own Google Cloud project. There is no telemetry.</p>
-          </details>
-          <details class="faq-item" name="faq">
-            <summary>
-              <span class="faq-q">How do I connect Google Docs?</span>
-              <span class="faq-plus" aria-hidden="true"><i></i><i></i></span>
-            </summary>
-            <p class="faq-a">Enable the Docs API in your own Google Cloud project, create a Web OAuth client with the redirect URI <code>http://localhost:8787/api/auth/google/callback</code>, put the client ID and secret in <code>.env</code>, then connect from Settings. The README walks through every click.</p>
-          </details>
-          <details class="faq-item" name="faq">
-            <summary>
-              <span class="faq-q">Can I close the browser while it drips?</span>
-              <span class="faq-plus" aria-hidden="true"><i></i><i></i></span>
-            </summary>
-            <p class="faq-a">Yes. The drip runs on your server, not in the tab. Close the laptop, switch apps, go to class. Then open the dashboard again from any browser to watch it.</p>
-          </details>
-          <details class="faq-item" name="faq">
-            <summary>
-              <span class="faq-q">What happens during a drip?</span>
-              <span class="faq-plus" aria-hidden="true"><i></i><i></i></span>
-            </summary>
-            <p class="faq-a">Words land in bursts with small beats inside sentences and longer breaths between paragraphs. Typos get backspaced and fixed a beat later, and a final pass revisits a few spots. The finished document is exactly your draft.</p>
-          </details>
-          <details class="faq-item" name="faq">
-            <summary>
-              <span class="faq-q">How long can a drip take?</span>
-              <span class="faq-plus" aria-hidden="true"><i></i><i></i></span>
-            </summary>
-            <p class="faq-a">From 1 minute to 30 days, with custom values in between. Run as many drips at once as you like, schedule one for later, or keep writing to a work window in your timezone.</p>
-          </details>
-          <details class="faq-item" name="faq">
-            <summary>
-              <span class="faq-q">Which platforms are supported?</span>
-              <span class="faq-plus" aria-hidden="true"><i></i><i></i></span>
-            </summary>
-            <p class="faq-a">Single-file executables for Linux x64, macOS on Apple silicon and Intel, and Windows x64. Or run from source with Node.js 22.13 or newer, or with Docker Compose.</p>
-          </details>
+        <h2 id="faq-title">Questions, answered.</h2>
+        <div class="faq-cols">
+          <p><strong>Is OpenDrip really free?</strong> Yes. It is MIT licensed, there is no paid tier, and everything runs on your own machine or server.</p>
+          <p><strong>Do I need an account?</strong> No. There is no sign-up and no telemetry; your data file lives on the machine running OpenDrip, and drafts only go to Google Docs if you connect it.</p>
+          <p><strong>Do I need Node.js?</strong> Only when you run it from source, with Node 22.13 or newer (24 LTS recommended). The release binaries are single files with zero npm dependencies for Linux x64, macOS arm64 or x64 and Windows x64.</p>
+          <p><strong>Where do my drafts live?</strong> In one SQLite data file in your OpenDrip folder, and in the Google Doc you pick once Google Docs is connected.</p>
+          <p><strong>How do I connect Google Docs?</strong> Open Settings, follow the Google consent flow and add <code>http://localhost:8787/api/auth/google/callback</code> as the redirect URI. Local documents work without any of it.</p>
+          <p><strong>Can I close the browser during a drip?</strong> Yes. The drip runs in the OpenDrip process, not in the tab. Close the browser and the writing carries on; come back later for the timelapse, the version history or the finished document.</p>
+          <p><strong>What happens during a drip?</strong> OpenDrip types your draft over anything from 1 minute to 30 days, or one of eight presets. Word-by-word pacing slows it down, typos and fixes add slips that get backspaced a beat later, and pause, resume or finish now is always one click away.</p>
+          <p><strong>Can it write only during work hours?</strong> Yes. Set a work window and a timezone in the composer and only those hours count; pick a scheduled start time instead and the drip begins by itself.</p>
+          <p><strong>Is OpenDrip an AI writer?</strong> No. It does not generate, rewrite or ghostwrite a word. It types the draft you wrote, at the pace you chose, into your document.</p>
+          <p><strong>Can I run it with Docker?</strong> Yes. The repository ships a Docker Compose file alongside the single-file executables, with data kept in a volume. The <a href="https://github.com/anagh9090/OpenDrip#readme">README</a> covers Docker, source installs, the CLI and every setting.</p>
         </div>
       </div>
     </section>
 
-    <!-- ================================== CTA ================================= -->
+    <!-- ================================ CTA ================================ -->
     <section class="cta" id="get" aria-labelledby="cta-title">
-      <div class="wrap cta-grid">
-        <div class="pace-rule-cell pace-rule-cell--cta"><svg class="pace-rule" viewBox="0 0 1200 26" preserveAspectRatio="none" aria-hidden="true"><use href="#pace-ruler"/></svg></div>
-        <div class="cta-copy">
-          <h2 class="cta-title" id="cta-title"><span>Start your</span><span>first drip.</span></h2>
-          <p class="cta-lead">Press Start dripping to watch a title land right here. Then take the one file home. Free, MIT licensed, no account.</p>
-          <div class="cta-downloads">
-            <span class="cta-dl-label">Download v1.1.0</span>
-            <ul class="cta-dl-list">
-              <li><a href="https://github.com/anagh9090/OpenDrip/releases/download/v1.1.0/opendrip-linux-x64" rel="noopener">Linux x64</a></li>
-              <li><a href="https://github.com/anagh9090/OpenDrip/releases/download/v1.1.0/opendrip-macos-arm64" rel="noopener">macOS Apple silicon</a></li>
-              <li><a href="https://github.com/anagh9090/OpenDrip/releases/download/v1.1.0/opendrip-macos-x64" rel="noopener">macOS Intel</a></li>
-              <li><a href="https://github.com/anagh9090/OpenDrip/releases/download/v1.1.0/opendrip-windows-x64.exe" rel="noopener">Windows x64</a></li>
-              <li><a href="https://github.com/anagh9090/OpenDrip/releases/tag/v1.1.0" rel="noopener">All releases</a></li>
-            </ul>
-          </div>
-        </div>
-
-        <div class="cta-demo">
-          <div class="demo-dialog" id="demo" data-ui>
-            <div class="demo-head">
-              <span class="demo-ico" aria-hidden="true">
-                <svg viewBox="12 6 40 52"><path d="M32 10.5c7.6 9.5 15 17.3 15 26.6C47 46.8 40.3 53 32 53s-15-6.2-15-15.9c0-9.3 7.4-17.1 15-26.6Z" fill="#4f7bff"/><rect x="28.6" y="29.5" width="5.4" height="13" rx="2.7" fill="#fff"/></svg>
-              </span>
-              <div>
-                <strong class="demo-title">New drip</strong>
-                <span class="demo-sub">Type a title, pick where it lands, then start.</span>
-              </div>
-            </div>
-            <label class="demo-label" for="demo-title-input">Title</label>
-            <input class="demo-input" id="demo-title-input" type="text" value="The quiet web" maxlength="48" autocomplete="off" spellcheck="false">
-            <div class="demo-seg" role="radiogroup" aria-label="Where it lands">
-              <button type="button" class="demo-seg-btn is-on" role="radio" aria-checked="true" data-dest="local">Local doc</button>
-              <button type="button" class="demo-seg-btn" role="radio" aria-checked="false" data-dest="google" tabindex="-1">Google Doc</button>
-            </div>
-            <p class="demo-dest-note" id="demo-dest-note">Zero setup. Stored in the SQLite file on your machine.</p>
-            <button type="button" class="demo-start" id="demo-start">
-              <svg class="demo-start-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7V5z"/></svg>
-              <span id="demo-start-text">Start dripping</span>
-            </button>
-            <div class="demo-live" id="demo-live" hidden>
-              <div class="demo-paper">
-                <p class="demo-paper-title" id="demo-paper-title">The quiet web</p>
-                <p class="demo-paper-text"><span id="demo-paper-text"></span><span class="demo-caret" id="demo-caret"></span></p>
-              </div>
-              <div class="demo-status">
-                <span class="demo-state"><i class="ui-dot" id="demo-dot"></i><span id="demo-state-text">Dripping</span></span>
-                <span class="demo-count" id="demo-count">0 / 11 words</span>
-              </div>
-              <div class="demo-bar"><span id="demo-bar-fill"></span></div>
-            </div>
-          </div>
-          <p class="demo-note">A live preview of a real drip. The full app runs on your machine.</p>
-        </div>
-      </div>
+      <a class="cta-link" href="https://github.com/anagh9090/OpenDrip/releases" aria-label="Download OpenDrip from GitHub releases">
+        <p class="cta-say">Free, MIT licensed, one file. Pick your platform on the next page.</p>
+        <svg class="cta-arrow" viewBox="0 0 48 48" width="48" height="48" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="square" aria-hidden="true"><path d="M10 38 38 10M15 10h23v23"/></svg>
+        <h2 class="cta-word" id="cta-title"><span class="cta-wide">Download</span><span class="cta-narrow">Install</span></h2>
+      </a>
     </section>
-    <!-- ============================ SCENE: FINALE ============================ -->
-    <section class="scene scene--finale" id="finale" data-scene="finale" aria-labelledby="finale-title">
-      <div class="scene-stage finale-stage">
-        <div class="finale-drop" aria-hidden="true">
-          <svg viewBox="12 6 40 52" preserveAspectRatio="xMidYMid meet">
-            <path d="M32 10.5c7.6 9.5 15 17.3 15 26.6C47 46.8 40.3 53 32 53s-15-6.2-15-15.9c0-9.3 7.4-17.1 15-26.6Z" fill="#1f46d8"/>
-            <rect x="28.6" y="29.5" width="5.4" height="13" rx="2.7" fill="#2451f5"/>
-          </svg>
-        </div>
-        <div class="wrap finale-inner">
-          <div class="finale-head">
-            <h2 class="finale-title" id="finale-title">Made slowly,<br>on purpose.</h2>
-            <p class="finale-status" aria-hidden="true">
-              <span class="fin-state fin-state--draft">Drafting · <span data-fin-count>0 of 11 words</span></span>
-              <span class="fin-state fin-state--fix">Fixed a typo: teh → the</span>
-              <span class="fin-state fin-state--done">Complete</span>
-            </p>
-          </div>
-          <div class="finale-box">
-            <p class="fin-quote">
-              <span class="sr-only">Some of the best writing on the internet was made slowly.</span>
-              <span class="fin-lines" aria-hidden="true">
-                <span class="fin-line"><span class="fin-word" data-w="Some"><span class="fin-top">Some</span></span> <span class="fin-word" data-w="of"><span class="fin-top">of</span></span> <span class="fin-word fin-word--typo" data-w="the"><span class="fin-top">the</span><span class="fin-typo">teh</span></span> <span class="fin-word" data-w="best"><span class="fin-top">best</span></span> <span class="fin-word" data-w="writing"><span class="fin-top">writing</span></span></span>
-                <span class="fin-line"><span class="fin-word" data-w="on"><span class="fin-top">on</span></span> <span class="fin-word" data-w="the"><span class="fin-top">the</span></span> <span class="fin-word" data-w="internet"><span class="fin-top">internet</span></span> <span class="fin-word" data-w="was"><span class="fin-top">was</span></span> <span class="fin-word" data-w="made"><span class="fin-top">made</span></span> <span class="fin-word" data-w="slowly."><span class="fin-top">slowly.</span></span></span>
-              </span>
-            </p>
-            <div class="finale-close">
-              <div class="finale-wordmark-wrap">
-                <span class="finale-wordmark" role="img" aria-label="OpenDrip">OpenDrip</span>
-              </div>
-              <div class="finale-cta">
-                <p class="finale-lead">Free, MIT licensed, one file. No account, no telemetry.</p>
-                <a class="btn btn-cream btn-lg" href="#get">Get OpenDrip
-                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5v14M6 12.5l6 6 6-6"/></svg>
-                </a>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
   </main>
 
-  <!-- ================================= FOOTER ================================ -->
-  <footer class="site-foot" aria-label="Site footer">
-    <div class="wrap">
-      <div class="foot-top">
-        <div class="foot-brand">
-          <a class="foot-wordmark" href="#top" aria-label="OpenDrip home">
-            <svg class="drop-glyph" viewBox="12 6 40 52" aria-hidden="true">
-              <path d="M32 10.5c7.6 9.5 15 17.3 15 26.6C47 46.8 40.3 53 32 53s-15-6.2-15-15.9c0-9.3 7.4-17.1 15-26.6Z" fill="currentColor"/>
-              <rect x="28.6" y="29.5" width="5.4" height="13" rx="2.7" class="foot-slit"/>
-            </svg>
-            <span>OpenDrip</span>
-          </a>
-          <p class="foot-line">Paste a draft once. It types itself in, at the pace you choose.</p>
-          <a class="foot-repo" href="https://github.com/anagh9090/OpenDrip" rel="noopener">github.com/anagh9090/OpenDrip</a>
+  <!-- ================================ FOOTER ================================ -->
+  <footer class="foot" id="site-menu">
+    <div class="wrap foot-mark" aria-hidden="true">
+      <p class="foot-word"><span>OpenDrip</span></p>
+    </div>
+    <div class="wrap foot-row">
+      <ul class="foot-places" aria-label="OpenDrip places">
+        <li><a href="#get">Download</a></li>
+        <li><a href="https://github.com/anagh9090/OpenDrip/releases">Releases</a></li>
+        <li><a href="https://github.com/anagh9090/OpenDrip">GitHub</a></li>
+        <li><a href="https://github.com/anagh9090/OpenDrip/issues">Issues</a></li>
+        <li><a href="app" data-app-link hidden>Open app</a></li>
+      </ul>
+      <nav class="foot-cols" aria-label="Footer">
+        <div class="foot-col">
+          <h3 class="foot-h">Get it &middot; v1.1.0</h3>
+          <ul>
+            <li><a href="https://github.com/anagh9090/OpenDrip/releases/download/v1.1.0/opendrip-linux-x64">opendrip-linux-x64</a></li>
+            <li><a href="https://github.com/anagh9090/OpenDrip/releases/download/v1.1.0/opendrip-macos-arm64">opendrip-macos-arm64</a></li>
+            <li><a href="https://github.com/anagh9090/OpenDrip/releases/download/v1.1.0/opendrip-macos-x64">opendrip-macos-x64</a></li>
+            <li><a href="https://github.com/anagh9090/OpenDrip/releases/download/v1.1.0/opendrip-windows-x64.exe">opendrip-windows-x64.exe</a></li>
+          </ul>
         </div>
-
-        <div class="foot-links">
-          <div class="foot-col">
-            <h3>Use it</h3>
-            <ul>
-              <li><a href="#features">Features</a></li>
-              <li><a href="#showcase">Inside a drip</a></li>
-              <li><a href="#how">How it works</a></li>
-              <li><a href="#faq">FAQ</a></li>
-            </ul>
-          </div>
-          <div class="foot-col">
-            <h3>Get it</h3>
-            <ul>
-              <li><a href="#get">Download v1.1.0</a></li>
-              <li><a href="https://github.com/anagh9090/OpenDrip/releases/tag/v1.1.0" rel="noopener">Releases</a></li>
-              <li><a href="https://github.com/anagh9090/OpenDrip" rel="noopener">Source on GitHub</a></li>
-              <li><a href="app" data-app-link hidden>Open the app</a></li>
-            </ul>
-          </div>
-          <div class="foot-col">
-            <h3>Set it up</h3>
-            <ul>
-              <li><a href="https://github.com/anagh9090/OpenDrip#run-the-single-file-executable-no-install" rel="noopener">Run the single file</a></li>
-              <li><a href="https://github.com/anagh9090/OpenDrip#quick-start-from-source" rel="noopener">Run from source</a></li>
-              <li><a href="https://github.com/anagh9090/OpenDrip#run-with-docker" rel="noopener">Docker Compose</a></li>
-              <li><a href="https://github.com/anagh9090/OpenDrip#connect-google-docs" rel="noopener">Connect Google Docs</a></li>
-            </ul>
-          </div>
-          <div class="foot-col">
-            <h3>Project</h3>
-            <ul>
-              <li><a href="https://github.com/anagh9090/OpenDrip/blob/master/LICENSE" rel="noopener">MIT License</a></li>
-              <li><a href="https://github.com/anagh9090/OpenDrip/issues" rel="noopener">Issues</a></li>
-              <li><a href="https://github.com/anagh9090/OpenDrip/releases" rel="noopener">All releases</a></li>
-              <li><a href="https://github.com/anagh9090/OpenDrip/actions" rel="noopener">Builds</a></li>
-            </ul>
-          </div>
+        <div class="foot-col">
+          <h3 class="foot-h">Use it</h3>
+          <ul>
+            <li><a href="#showcase">Inside a drip</a></li>
+            <li><a href="#how">How it works</a></li>
+            <li><a href="#features">Commands</a></li>
+            <li><a href="#faq">Questions</a></li>
+          </ul>
         </div>
-      </div>
-
-      <div class="foot-bottom">
-        <span>© 2026 OpenDrip · MIT licensed</span>
-        <span>Every release is built from source on GitHub Actions.</span>
-        <a class="btn btn-cream btn-sm" href="#top">Back to top ↑</a>
-      </div>
+        <div class="foot-col">
+          <h3 class="foot-h">Set it up</h3>
+          <ul>
+            <li><a href="https://github.com/anagh9090/OpenDrip#run-the-single-file-executable-no-install">Single file</a></li>
+            <li><a href="https://github.com/anagh9090/OpenDrip#run-with-docker">Docker Compose</a></li>
+            <li><a href="https://github.com/anagh9090/OpenDrip#connect-google-docs">Connect Google Docs</a></li>
+            <li><a href="https://github.com/anagh9090/OpenDrip#readme">README</a></li>
+          </ul>
+        </div>
+        <div class="foot-col">
+          <h3 class="foot-h">Project</h3>
+          <ul>
+            <li><a href="https://github.com/anagh9090/OpenDrip/releases">Releases</a></li>
+            <li><a href="https://github.com/anagh9090/OpenDrip/issues">Issues</a></li>
+            <li><a href="https://github.com/anagh9090/OpenDrip/blob/master/LICENSE">MIT License</a></li>
+            <li><a href="https://github.com/anagh9090/OpenDrip/commits/master">Commits</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="wrap foot-legal">
+      <p>&copy; 2026 OpenDrip &middot; MIT licensed. Google Docs is a trademark of Google LLC.</p>
+      <a href="#top">Back to top</a>
     </div>
   </footer>
-
-  <script src="js/site.js" defer></script>
 </body>
 </html>

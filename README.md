@@ -223,9 +223,9 @@ public/                     No-build frontend
   index.html                Marketing site (served at /)
   app.html, app.js          Dashboard SPA (hash routes: #composer, #drips, #drip/<id>, #documents, #settings)
   js/shared.js              Formatting, replay, timeline grouping helpers
-  js/site.js                Marketing site interactions (showcase tabs, stepper, FAQ, live demo)
+  js/site.js                Marketing site interactions (command palette, copy buttons, measured type, scroll scenes, reveals, app-link probe)
   css/                      base.css (tokens), site.css (marketing site), app.css
-  fonts/                    Self-hosted Fraunces + Inter (SIL Open Font License)
+  fonts/                    Self-hosted Red Hat Display + Red Hat Text (SIL Open Font License)
 
 server/
   index.js                  Source entry point: Node version check, then runs the CLI
@@ -351,7 +351,9 @@ The macOS Intel build uses Node 22.24.0: Node 24's `darwin-x64` binary has too l
 
 `public/index.html` is the marketing site, served by OpenDrip at `/` and embedded in the single-file executables. `.github/workflows/pages.yml` deploys a static copy to GitHub Pages at <https://anagh9090.github.io/OpenDrip/>: only `index.html`, `favicon.svg`, `css/site.css`, `js/site.js` and `fonts/` are staged, so the Pages site never exposes a dashboard without its server. `js/site.js` reveals the "Open app" links only when `api/status` answers from a running OpenDrip server.
 
-The page uses two native scroll scenes, both built with sticky stages, transforms, opacity and clip-path only — no GSAP, no inline scripts and no external requests, so the strict CSP still holds. **One hour, written in bursts.** draws the path of a single hour while a warm paper page fills in bursts, one typo is backspaced and fixed, and the log marks the revision sweep; **Made slowly, on purpose.** writes an 11-word sentence word by word, fixes a typo, then resolves it into an edge-to-edge OpenDrip wordmark sized by measurement. On phones, with JavaScript disabled, or with `prefers-reduced-motion` set, the scenes render their finished composition as ordinary static sections.
+The site is set as a **type-only statement**: Red Hat Display 900 uppercase against Red Hat Text, on charcoal, concrete and one sage accent — squares, hairlines of colour rather than borders, and no images at all. Every section reads without JavaScript. The features list is a working command palette (filter, click or arrow keys, hover) that opens on the first real app shortcut. The showcase prints the typo and its fix at billboard scale (`TEH` → `THE`), the three-step walkthrough shows real composer, draft and completed-document fragments with a working copy button, and the hero title, specimen words, CTA word and footer wordmark are sized by measurement so they run edge to edge at every width.
+
+The page uses two native scroll scenes, both built with sticky stages and transforms/opacity only — no GSAP, no inline scripts and no external requests, so the strict CSP still holds. **Sideways reel** (`#reel`, "One draft, followed.") slides five paper moments from a single drip past a fixed title, progress bar and changing timestamp as the page scrolls; **Layered stage** (`#still`, "It keeps typing.") moves three typographic layers at different paces while the browser is closed — a ghosted "STILL TYPING", three lines at the right, and the foreground statement. On phones, with JavaScript disabled, or with `prefers-reduced-motion` set, the scenes render their finished compositions as ordinary static sections (a paper grid and a single statement). Type is self-hosted from `public/fonts/`.
 
 ---
 
