@@ -507,6 +507,13 @@ if (demo) {
   };
 
   if (startBtn) startBtn.addEventListener("click", startDemo);
+  if (titleInput) {
+    titleInput.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || event.isComposing || running) return;
+      event.preventDefault();
+      startDemo();
+    });
+  }
   window.addEventListener("pagehide", () => {
     if (!running) return;
     clearRun();

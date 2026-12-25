@@ -99,8 +99,15 @@ button {
 }
 
 :focus-visible {
-  outline: 3px solid var(--accent-2);
+  outline: 3px solid var(--accent);
   outline-offset: 3px;
+}
+
+/* Blue grounds and the ink footer swallow the blue ring; switch to white there. */
+.cta-downloads a:focus-visible,
+.scene--finale :focus-visible,
+.site-foot :focus-visible {
+  outline-color: #fff;
 }
 
 ::selection {
@@ -304,9 +311,8 @@ button {
 }
 
 .site-nav a[aria-current="location"] {
-  background: rgba(20, 23, 28, 0.08);
+  background: rgba(20, 23, 28, 0.1);
   color: var(--ink);
-  font-weight: 600;
 }
 
 .head-actions {
@@ -317,6 +323,11 @@ button {
 }
 
 .head-app {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  margin-inline: -8px;
+  padding-inline: 8px;
   font-size: 14px;
   font-weight: 600;
   color: var(--ink);
@@ -1437,7 +1448,7 @@ button {
 }
 
 .sp-tl-rail:has(.sp-tl-range:focus-visible) {
-  outline: 3px solid var(--accent-2);
+  outline: 3px solid var(--accent);
   outline-offset: 6px;
 }
 
@@ -2475,7 +2486,7 @@ button {
 }
 
 .faq-item summary:focus-visible {
-  outline: 3px solid var(--accent-2);
+  outline: 3px solid var(--accent);
   outline-offset: -4px;
   border-radius: var(--radius-tile);
 }
@@ -2673,7 +2684,8 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-top: 12px;
+  min-height: 24px;
+  margin-top: 10px;
   font-size: 13px;
   font-weight: 600;
   color: #fff;
@@ -2778,7 +2790,7 @@ button {
 }
 
 .demo-input:focus-visible {
-  outline: 3px solid var(--accent-2);
+  outline: 3px solid var(--accent);
   outline-offset: 2px;
   border-color: transparent;
 }
@@ -3009,7 +3021,9 @@ button {
 }
 
 .foot-repo {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   margin-top: 24px;
   font-size: 14px;
   color: #f2f4f6;
@@ -3035,18 +3049,26 @@ button {
 
 .foot-col ul {
   display: grid;
-  gap: 10px;
-  margin-top: 14px;
+  gap: 4px;
+  margin-top: 12px;
 }
 
 .foot-col a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   font-size: 14px;
   color: #b9c2cd;
-  text-decoration: none;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
+  transition: color 0.18s var(--ease), text-decoration-color 0.18s var(--ease);
 }
 
-.foot-col a:hover {
+.foot-col a:hover,
+.foot-col a:focus-visible {
   color: #fff;
+  text-decoration-color: currentColor;
 }
 
 .foot-bottom {
@@ -3829,8 +3851,35 @@ button {
   }
 
   .show-object {
+    display: grid;
+    align-items: start;
     width: min(560px, 100%);
     transform: none;
+  }
+
+  .show-panel {
+    grid-area: 1 / 1;
+  }
+
+  /* Size the stage to the tallest panel and keep the inactive ones in the flow, so switching
+     tabs never moves the tabs or fact text below. They stay hidden and out of the tab order. */
+  .show-panel[hidden] {
+    display: block !important;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .sp-hist-head {
+    padding: 14px 20px 8px;
+  }
+
+  .sp-hist {
+    gap: 1px;
+    padding: 6px 20px 12px;
+  }
+
+  .sp-hist li {
+    padding: 4px 0;
   }
 
   .show-copy {
@@ -3935,6 +3984,22 @@ button {
   .how-right {
     min-height: 54svh;
     padding: 40px var(--pad) 36px;
+  }
+
+  /* Hold the stage at the tallest step so the slider below does not jump when steps change. */
+  .stage-frags {
+    display: grid;
+    align-items: start;
+  }
+
+  .stage-frag {
+    grid-area: 1 / 1;
+  }
+
+  .stage-frag[hidden] {
+    display: block !important;
+    visibility: hidden;
+    pointer-events: none;
   }
 
   .how-slider {
@@ -4248,12 +4313,17 @@ button {
     min-width: 120px;
   }
 
-  .sp-panel--hist .sp-hist {
-    padding-inline: 16px;
+  .sp-hist-head {
+    padding: 12px 16px 6px;
   }
 
-  .sp-hist-head {
-    padding: 16px 16px 8px;
+  .sp-panel--hist .sp-hist {
+    gap: 1px;
+    padding: 6px 16px 12px;
+  }
+
+  .sp-panel--hist .sp-hist li {
+    padding: 4px 0;
   }
 
   .stage-frag {
